@@ -4,38 +4,120 @@ import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import pkg from "../package.json" with { type: "json" };
 import configFile from "../src-tauri/tauri.conf.json" with { type: "json" };
-const { version } = pkg;
 
+const { version } = pkg;
 const release = "release";
 const mac = process.platform === "darwin";
 const bundleDir = join("src-tauri/target", mac ? "universal-apple-darwin" : "", "release/bundle");
-const cdn = "https://launcher.cdn.arenareturns.com/launcher";
-const endpoint = cdn + "/latest.json";
-const tag = "v" + version;
-const name = "ArenaReturns-" + version;
-const sources = {
-  "windows-x86_64": name + "-Setup.exe",
-  "linux-x86_64": name + ".AppImage",
-  "darwin-x86_64": name + ".app.tar.gz",
-  "darwin-aarch64": name + ".app.tar.gz"
-};
-
 function required(key) {
   const value = process.env[key]?.trim();
-  if (!value) throw Error("Variable absente : " + key);
+  if (!value) throw Error("Missing " + key);
   return value;
 }
 
-function config() {
-  if (process.env.GITHUB_REF_NAME !== tag) throw Error("Tag attendu : " + tag);
+function readJson(file) {
+  return JSON.parse(readFileSync(file, "utf8"));
+}
+
+function parts(value) {
+  if (typeof value !== "string" || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(value))
+    throw Error("Expected an X.Y.Z version, got " + value);
+  const numbers = value.split(".").map(Number);
+  if (numbers.some((n) => n > 65535)) throw Error("Version exceeds Windows limits");
+  return numbers;
+}
+
+export function target(channel, value) {
+  parts(value);
+  if (!["production", "beta"].includes(channel)) throw Error("Invalid channel: " + channel);
+  const beta = channel === "beta";
+  const prefix = beta ? "launcher/beta" : "launcher";
+  const cdn = "https://launcher.cdn.arenareturns.com/" + prefix;
+  const name = (beta ? "ArenaReturns-Beta-" : "ArenaReturns-") + value;
+  return {
+    beta,
+    prefix,
+    cdn,
+    name,
+    endpoint: cdn + "/latest.json",
+    tag: "v" + value + (beta ? "-beta" : ""),
+    sources: {
+      "windows-x86_64": name + "-Setup.exe",
+      "linux-x86_64": name + ".AppImage",
+      "darwin-x86_64": name + ".app.tar.gz",
+      "darwin-aarch64": name + ".app.tar.gz"
+    }
+  };
+}
+
+export function checkBump(next, previous) {
+  const a = parts(next);
+  const b = parts(previous);
+  const i = a.findIndex((n, index) => n !== b[index]);
+  if (i < 0 || a[i] < b[i]) throw Error(`Bump package.json above ${previous} (got ${next})`);
+}
+
+function checkVersions() {
+  const lock = readJson("package-lock.json");
+  if (lock.version !== version || lock.packages[""].version !== version)
+    throw Error("package-lock.json is out of sync with package.json");
   const metadata = JSON.parse(
     execFileSync("cargo", ["metadata", "--locked", "--format-version", "1", "--no-deps"], {
       cwd: "src-tauri",
       encoding: "utf8"
     })
   );
-  const crate = metadata.packages.find((p) => p.name === pkg.name);
-  if (crate?.version !== version) throw Error("Versions Cargo et npm différentes");
+  if (metadata.packages.find((p) => p.name === pkg.name)?.version !== version)
+    throw Error("Match the version in src-tauri/Cargo.toml to package.json.");
+}
+
+export function checkTags(tags, beta) {
+  for (const tag of tags) {
+    const match = /^v(\d+\.\d+\.\d+)(-beta)?$/.exec(tag);
+    if (match && Boolean(match[2]) === beta) checkBump(version, match[1]);
+  }
+}
+
+async function preflight(destination) {
+  checkVersions();
+  const repo = required("GITHUB_REPOSITORY");
+  // Include tags without releases and drafts without tags.
+  for (const [resource, field] of [
+    ["tags", "name"],
+    ["releases", "tag_name"]
+  ]) {
+    const output = execFileSync(
+      "gh",
+      ["api", "--paginate", `repos/${repo}/${resource}?per_page=100`, "--jq", ".[]." + field],
+      { encoding: "utf8" }
+    );
+    checkTags(output.split(/\r?\n/), destination.beta);
+  }
+  const response = await fetch(destination.endpoint, {
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(15_000)
+  });
+  if (response.ok) checkBump(version, (await response.json()).version);
+  else if (response.status !== 404) throw Error("Cannot read update feed: HTTP " + response.status);
+  console.log(`Version check passed for ${destination.tag} for ${destination.endpoint}`);
+}
+
+export function identity(beta) {
+  if (!beta) return { productName: configFile.productName };
+  const productName = configFile.productName + " Beta";
+  return {
+    productName,
+    identifier: configFile.identifier + ".beta",
+    mainBinaryName: pkg.name + "-beta",
+    build: { features: ["beta"], beforeBuildCommand: "npm run build -- --mode beta" },
+    // Tauri replaces arrays when merging a config overlay.
+    app: { windows: configFile.app.windows.map((window) => ({ ...window, title: productName })) }
+  };
+}
+
+function config({ endpoint, beta }) {
+  checkVersions();
   const pubkey = required("TAURI_SIGNING_PUBLIC_KEY");
   const bundle = { createUpdaterArtifacts: true };
   if (process.platform === "win32" && process.env.WINDOWS_CERTIFICATE_THUMBPRINT) {
@@ -48,129 +130,154 @@ function config() {
   writeFileSync(
     "src-tauri/release.conf.json",
     JSON.stringify({
+      ...identity(beta),
       bundle,
       plugins: { updater: { ...configFile.plugins.updater, endpoints: [endpoint], pubkey } }
     })
   );
 }
 
-function verifyMac() {
-  const app = join(bundleDir, "macos", configFile.productName + ".app");
+export function verifyMac(beta = false) {
+  const app = join(bundleDir, "macos", identity(beta).productName + ".app");
   const executable = execFileSync(
     "/usr/libexec/PlistBuddy",
     ["-c", "Print :CFBundleExecutable", join(app, "Contents/Info.plist")],
     { encoding: "utf8" }
   ).trim();
-  execFileSync("lipo", ["-verify_arch", "arm64", "x86_64", join(app, "Contents/MacOS", executable)]);
+  execFileSync("lipo", [join(app, "Contents/MacOS", executable), "-verify_arch", "arm64", "x86_64"]);
   execFileSync("codesign", ["--verify", "--all-architectures", "--deep", "--strict", app]);
 }
 
-function collect() {
+function collect({ beta, name, sources }) {
   mkdirSync(release, { recursive: true });
   function take(dir, suffix, filename, signed = true) {
     const matches = readdirSync(join(bundleDir, dir)).filter((p) => p.endsWith(suffix));
-    if (matches.length !== 1) throw Error("Paquet absent ou ambigu : " + suffix);
+    if (matches.length !== 1) throw Error("Missing or ambiguous package: " + suffix);
     const file = join(bundleDir, dir, matches[0]);
     copyFileSync(file, join(release, filename));
     if (signed) copyFileSync(file + ".sig", join(release, filename + ".sig"));
   }
   if (mac) {
-    verifyMac();
+    verifyMac(beta);
     take("dmg", ".dmg", name + ".dmg", false);
     take("macos", ".app.tar.gz", sources["darwin-aarch64"]);
   } else if (process.platform === "linux") take("appimage", ".AppImage", sources["linux-x86_64"]);
   else take("nsis", "-setup.exe", sources["windows-x86_64"]);
 }
 
-function manifest() {
-  if (process.env.GITHUB_REF_NAME !== tag) throw Error("Tag attendu : " + tag);
+function manifest({ cdn, name, sources }) {
+  const files = [...new Set(Object.values(sources)), name + ".dmg"];
+  const assets = [...files, "latest.json"];
   const platforms = {};
-  const files = new Set([...Object.values(sources), name + ".dmg"]);
+  const publicKey = Buffer.from(required("TAURI_SIGNING_PUBLIC_KEY"), "base64");
+  writeFileSync(join(release, "updater.pub"), publicKey);
   for (const file of files) {
-    const stat = statSync(join(release, file));
-    if (!stat.isFile() || !stat.size) throw Error("Paquet vide : " + file);
-  }
-  for (const [platform, file] of Object.entries(sources)) {
-    const signature = readFileSync(join(release, file + ".sig"), "utf8").trim();
-    // Catch missing version metadata in CI. Tauri authenticates it on the device.
-    const comment = Buffer.from(signature, "base64").toString("utf8").split(/\r?\n/)[2];
-    if (!comment?.split("\t").includes("version:" + version))
-      throw Error("Version de signature incorrecte : " + file);
-    platforms[platform] = {
-      signature,
-      url: cdn + "/" + version + "/" + file
-    };
-  }
-  writeFileSync(join(release, "latest.json"), JSON.stringify({ version, platforms }, null, 2));
-  return files;
-}
+    const path = join(release, file);
+    const stat = statSync(path);
+    if (!stat.isFile() || !stat.size) throw Error("Empty package: " + file);
+    if (file.endsWith(".dmg")) continue;
 
-async function publish() {
-  const stable = /^\d+\.\d+\.\d+$/;
-  if (!stable.test(version)) throw Error("Version stable attendue");
-  const files = manifest();
-  const bucket = required("S3_BUCKET");
-  const origin = required("S3_ENDPOINT");
-  if (new URL(origin).protocol !== "https:") throw Error("S3_ENDPOINT doit utiliser HTTPS");
-  const current = await fetch(endpoint, { cache: "no-store", signal: AbortSignal.timeout(15_000) });
-  if (current.ok) {
-    const previous = (await current.json()).version;
-    if (!stable.test(previous) || version.localeCompare(previous, "en", { numeric: true }) <= 0)
-      throw Error("Version déjà publiée ou dépassée : " + version);
-  } else if (current.status !== 404) {
-    throw Error("Lecture de la version actuelle impossible : HTTP " + current.status);
-  }
-  const upload = (file, key, type, cache) => {
+    const signature = readFileSync(path + ".sig", "utf8").trim();
+    const decoded = Buffer.from(signature, "base64").toString("utf8");
+    writeFileSync(join(release, "updater.minisig"), decoded);
     execFileSync(
-      "aws",
-      [
-        "--endpoint-url",
-        origin,
-        "s3",
-        "cp",
-        join(release, file),
-        `s3://${bucket}/launcher/${key}`,
-        "--content-type",
-        type,
-        "--cache-control",
-        cache,
-        "--only-show-errors"
-      ],
+      "minisign",
+      ["-Vm", path, "-p", join(release, "updater.pub"), "-x", join(release, "updater.minisig")],
       { stdio: "inherit" }
     );
-  };
-
-  // Never publish the game manifests, debug artifacts, secrets or the whole directory.
-  for (const file of files) {
-    const key = version + "/" + file;
-    upload(file, key, "application/octet-stream", "public, max-age=31536000, immutable");
-    // Check the bytes players actually receive before switching the public feed.
-    const response = await fetch(cdn + "/" + key, { signal: AbortSignal.timeout(120_000) });
-    if (!response.ok) throw Error(`CDN HTTP ${response.status} : ${file}`);
-    const received = createHash("sha256");
-    for await (const chunk of response.body) received.update(chunk);
-    const expected = createHash("sha256").update(readFileSync(join(release, file)));
-    if (received.digest("hex") !== expected.digest("hex")) throw Error("Paquet CDN invalide : " + file);
+    const comment = decoded.split(/\r?\n/)[2];
+    if (!comment?.split("\t").includes("version:" + version))
+      throw Error("Incorrect signed version: " + file);
+    assets.push(file + ".sig");
+    for (const [platform, source] of Object.entries(sources)) {
+      if (source === file) platforms[platform] = { signature, url: `${cdn}/${version}/${file}` };
+    }
   }
-  upload("latest.json", "latest.json", "application/json", "no-cache, max-age=0, must-revalidate");
+  writeFileSync(join(release, "latest.json"), JSON.stringify({ version, platforms }, null, 2));
+  return { files, assets };
 }
 
-switch (process.argv[2]) {
-  case "config":
-    config();
-    break;
-  case "verify-macos":
-    verifyMac();
-    break;
-  case "collect":
-    collect();
-    break;
-  case "manifest":
-    manifest();
-    break;
-  case "publish":
-    await publish();
-    break;
-  default:
-    throw Error("Utiliser config, verify-macos, collect, manifest ou publish");
+async function publish(destination) {
+  const { tag, beta, prefix, cdn } = destination;
+  const { files, assets } = manifest(destination);
+  const bucket = required("S3_BUCKET");
+  const origin = required("S3_ENDPOINT");
+  if (new URL(origin).protocol !== "https:") throw Error("S3_ENDPOINT must use HTTPS");
+  const sha = required("GITHUB_SHA");
+  const aws = (...args) =>
+    execFileSync("aws", ["--endpoint-url", origin, ...args], { encoding: "utf8" });
+  const feed = ["--bucket", bucket, "--key", prefix + "/latest.json"];
+
+  // The CDN can cache a previous version. Use the origin's ETag for the final conditional write.
+  let condition;
+  try {
+    const { ETag } = JSON.parse(aws("s3api", "get-object", ...feed, join(release, "previous.json")));
+    checkBump(version, readJson(join(release, "previous.json")).version);
+    condition = ["--if-match", ETag];
+  } catch (error) {
+    if (!error.stderr?.includes("(NoSuchKey)")) throw error;
+    condition = ["--if-none-match", "*"];
+  }
+
+  for (const file of files) {
+    const key = version + "/" + file;
+    const path = join(release, file);
+    aws(
+      "s3",
+      "cp",
+      path,
+      `s3://${bucket}/${prefix}/${key}`,
+      "--content-type",
+      "application/octet-stream",
+      "--cache-control",
+      "public, max-age=31536000, immutable",
+      "--only-show-errors"
+    );
+    const response = await fetch(cdn + "/" + key, { signal: AbortSignal.timeout(120_000) });
+    if (!response.ok) throw Error(`CDN HTTP ${response.status}: ${file}`);
+    const received = createHash("sha256");
+    for await (const chunk of response.body) received.update(chunk);
+    const expected = createHash("sha256").update(readFileSync(path));
+    if (received.digest("hex") !== expected.digest("hex")) throw Error("CDN checksum mismatch: " + file);
+  }
+
+  // Keep the release in draft until every platform is available and the feed has switched.
+  const gh = (...args) => execFileSync("gh", ["release", ...args], { stdio: "inherit" });
+  gh(
+    "create",
+    tag,
+    "--target",
+    sha,
+    "--draft",
+    "--generate-notes",
+    ...(beta ? ["--prerelease"] : []),
+    ...assets.map((file) => join(release, file))
+  );
+  aws(
+    "s3api",
+    "put-object",
+    ...feed,
+    ...condition,
+    "--body",
+    join(release, "latest.json"),
+    "--content-type",
+    "application/json",
+    "--cache-control",
+    "no-cache, max-age=0, must-revalidate"
+  );
+  gh("edit", tag, "--draft=false", beta ? "--latest=false" : "--latest");
+}
+
+if (import.meta.main) {
+  const command = process.argv[2];
+  if (command === "verify-macos") verifyMac();
+  else {
+    const destination = target(required("LAUNCHER_CHANNEL"), version);
+    if (command === "collect") collect(destination);
+    else if (command === "config") config(destination);
+    else if (command === "preflight" || command === "publish") {
+      await preflight(destination);
+      if (command === "publish") await publish(destination);
+    } else throw Error("Unknown release command");
+  }
 }

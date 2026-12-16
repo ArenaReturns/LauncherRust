@@ -186,7 +186,7 @@ fn local_path(base: &std::path::Path, target: &str) -> anyhow::Result<std::path:
         }
         "launcherLogs" => diagnostics::folder(base)?,
         "javaLog" => {
-            let path = base.join("ArenaReturnsLauncher2/java.log");
+            let path = base.join(game::PROFILE_DIR).join("java.log");
             anyhow::ensure!(
                 path.is_file(),
                 "Aucune sortie Java disponible. Lance le jeu une première fois."
@@ -356,14 +356,14 @@ mod tests {
         let temp = tempfile::tempdir()?;
         let base = temp.path();
         let logs = local_path(base, "launcherLogs")?;
-        assert_eq!(logs, base.join("ArenaReturnsLauncher2/logs"));
+        assert_eq!(logs, base.join(game::PROFILE_DIR).join("logs"));
         assert!(logs.is_dir());
         assert!(local_path(base, "clientLogs").is_err());
         assert!(local_path(base, "javaLog").is_err());
         assert!(!base.join("ArenaReturnsClient").exists());
         let client = base.join("ArenaReturnsClient/game/logs");
         std::fs::create_dir_all(&client)?;
-        let java = base.join("ArenaReturnsLauncher2/java.log");
+        let java = base.join(game::PROFILE_DIR).join("java.log");
         std::fs::write(&java, "test")?;
         assert_eq!(local_path(base, "clientLogs")?, client);
         assert_eq!(local_path(base, "javaLog")?, java);

@@ -37,9 +37,11 @@
   import News from "./lib/News.svelte";
   import Streams from "./lib/Streams.svelte";
   import Splash from "./lib/Splash.svelte";
+  import BetaBanner from "./lib/BetaBanner.svelte";
   import { everyTenMinutes } from "./lib/refresh";
   import { version as packageVersion } from "../package.json";
 
+  const beta = import.meta.env.MODE === "beta";
   const MIN_LAUNCH_MS = 4_000;
 
   type Job = "loading" | "saving" | "launching" | "transfer" | "updating" | "stopping";
@@ -274,6 +276,10 @@
   oncontextmenu={(event) => event.preventDefault()}
 />
 
+{#if beta}
+  <BetaBanner />
+{/if}
+
 {#if splash}
   <Splash state={splash} {version} />
 {/if}
@@ -401,7 +407,9 @@
           <b>staging</b>
         {/if}
         {status?.channelVersion ?? (status?.local ? `${status.local} (installée)` : "—")}
-        <span>·</span> Launcher {version}
+        <span>·</span>
+        {beta ? "Launcher Beta" : "Launcher"}
+        {version}
       </div>
     </section>
     <section class="actions">

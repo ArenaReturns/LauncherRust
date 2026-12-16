@@ -14,7 +14,7 @@ static LOGS: OnceLock<Mutex<PathBuf>> = OnceLock::new();
 const LIMIT: u64 = 2 * 1024 * 1024;
 
 pub fn folder(base: &Path) -> Result<PathBuf> {
-    let work = base.join("ArenaReturnsLauncher2");
+    let work = base.join(crate::game::PROFILE_DIR);
     let logs = work.join("logs");
     checked_metadata(&work)?;
     checked_metadata(&logs)?;

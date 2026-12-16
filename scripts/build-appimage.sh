@@ -2,6 +2,8 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+config=${1:-"{}"}
+product=${2:-"Arena Returns Launcher"}
 image=arena-returns-launcher-build:jammy
 cache="$PWD/src-tauri/target/appimage-build"
 mkdir -p "$cache/home" "$cache/target"
@@ -19,11 +21,11 @@ tar -cf - package.json package-lock.json index.html public src tsconfig.json sve
       cd /tmp/build
       tar -xf -
       npm ci --no-audit --no-fund
-      npm run tauri build -- --bundles appimage -- --locked
-    '
+      npm run tauri build -- --config "$1" --bundles appimage -- --locked
+    ' -- "$config"
 
 version=$(node -p "require('./package.json').version")
 mkdir -p dist-linux
-output="dist-linux/ArenaReturnsLauncher-$version-x86_64.AppImage"
-install -m 755 "$cache/target/release/bundle/appimage/Arena Returns Launcher_${version}_amd64.AppImage" "$output"
+output="dist-linux/${product// /}-$version-x86_64.AppImage"
+install -m 755 "$cache/target/release/bundle/appimage/${product}_${version}_amd64.AppImage" "$output"
 sha256sum "$output"

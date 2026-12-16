@@ -8,7 +8,12 @@
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test": "vitest run",
     "build": "npm run check && vite build",
-    "build:appimage": "bash scripts/build-appimage.sh",
+    "build:windows": "node scripts/build-local.mjs windows",
+    "build:mac": "node scripts/build-local.mjs mac",
+    "build:linux": "node scripts/build-local.mjs linux",
+    "build:beta:windows": "node scripts/build-local.mjs windows --beta",
+    "build:beta:mac": "node scripts/build-local.mjs mac --beta",
+    "build:beta:linux": "node scripts/build-local.mjs linux --beta",
     "tauri": "tauri"
   },
   "dependencies": {

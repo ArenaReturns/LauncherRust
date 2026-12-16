@@ -153,8 +153,12 @@ fn rejects_redirected_work_directories_and_java_libraries() -> Result<()> {
     let base = tempfile::tempdir()?;
     let other = tempfile::tempdir()?;
     let game = Game::new(base.path().into(), String::new())?;
-    for name in ["downloads", "backup", "transaction.json", "settings.json"] {
-        let link = game.work.join(name);
+    for link in [
+        game.work.join("downloads"),
+        game.work.join("backup"),
+        game.work.join("transaction.json"),
+        game.profile.join("settings.json"),
+    ] {
         symlink(other.path(), &link)?;
         assert!(Game::new(base.path().into(), String::new()).is_err());
         fs::remove_file(link)?;
@@ -316,6 +320,41 @@ fn published_version_follows_channel_even_with_an_override() -> Result<()> {
 }
 
 #[test]
+fn editions_share_client_state_but_not_settings_or_concurrent_writes() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let open = |profile| Game::with_profile(dir.path().into(), String::new(), profile);
+    let production = open(SHARED_DIR)?;
+    let beta = open("ArenaReturnsLauncher2Beta")?;
+    assert_eq!(production.root, beta.root);
+    assert_eq!(production.work, beta.work);
+    assert_ne!(production.profile, beta.profile);
+    beta.save_settings(Settings {
+        concurrent_downloads: 9,
+        ..Default::default()
+    })?;
+    assert_eq!(production.settings()?.concurrent_downloads, 3);
+    assert_eq!(beta.settings()?.concurrent_downloads, 9);
+
+    let held = production.lock_client()?;
+    let journal = beta.work.join("transaction.json");
+    fs::write(&journal, b"still installing")?;
+    let stop = AtomicBool::new(false);
+    let transfer = Transfer::new(&stop, &|_| {});
+    for error in [
+        beta.update(true, &transfer).unwrap_err(),
+        beta.launch(false).err().unwrap(),
+        beta.status().err().unwrap(),
+    ] {
+        assert!(error.to_string().contains("autre instance"), "{error}");
+    }
+    assert_eq!(fs::read(journal)?, b"still installing");
+    drop(held);
+    let _next = beta.lock_client()?;
+    assert!(production.lock_client().is_err());
+    Ok(())
+}
+
+#[test]
 fn install_adopt_patch_repair_and_reject_corruption() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let server = TcpListener::bind("127.0.0.1:0")?;
@@ -411,13 +450,13 @@ fn local_play_requires_an_outage_consent_and_an_intact_installation() -> Result<
 
     let offline = game.launch(false)?;
     assert!(offline.can_launch_local && !offline.ready);
-    assert!(!game.work.join("java.log").exists());
+    assert!(!game.profile.join("java.log").exists());
     game.verify_local_files()?;
     #[cfg(target_os = "linux")]
     {
         game.launch(true)?;
         assert_eq!(
-            fs::read_to_string(game.work.join("java.log"))?,
+            fs::read_to_string(game.profile.join("java.log"))?,
             "test client\n"
         );
     }
@@ -499,7 +538,7 @@ fn live_install_and_repair() -> Result<()> {
 fn concurrent_downloads_are_bounded_and_persisted() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let game = Game::new(dir.path().into(), String::new())?;
-    let file = game.work.join("settings.json");
+    let file = game.profile.join("settings.json");
     fs::write(&file, "{}")?;
     assert_eq!(game.settings()?.concurrent_downloads, 3);
     for (count, expected) in [(-1, 1), (0, 1), (1, 1), (6, 6), (10, 10), (300, 10)] {
@@ -580,7 +619,7 @@ fn developer_activation_is_session_only_and_old_heap_values_are_clamped() -> Res
     let temp = tempfile::tempdir()?;
     let new_session = || Game::new(temp.path().into(), String::new());
     let game = new_session()?;
-    let file = game.work.join("settings.json");
+    let file = game.profile.join("settings.json");
     fs::write(&file, br#"{"gameRamAllocation":16,"devModeEnabled":true,"devCdnEnvironment":"staging","devGameArgs":"DEV_MODE","devForceVersion":"test"}"#)?;
     let mut settings = game.settings()?;
     assert_eq!(settings.game_ram_allocation, *MAX_RAM);

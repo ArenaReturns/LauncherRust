@@ -78,6 +78,7 @@ async function start() {
 }
 afterEach(async () => {
   await unmount(app);
+  vi.unstubAllEnvs();
   vi.useRealTimers();
 });
 
@@ -90,6 +91,21 @@ async function switchTo(tab: "Jeu" | "Twitch") {
   expect(button.getAttribute("aria-pressed")).toBe("true");
   expect(document.querySelector<HTMLElement>(".streams")?.hidden).toBe(tab !== "Twitch");
 }
+
+it("affiche la bannière bêta sur les deux vues même si le statut du jeu est indisponible", async () => {
+  vi.stubEnv("MODE", "beta");
+  vi.mocked(launcher.status).mockRejectedValueOnce(new Error("Indisponible"));
+  await start();
+  expect(document.querySelector(".beta-banner")?.textContent).toContain("BETA");
+  await switchTo("Twitch");
+  expect(document.querySelector(".beta-banner")?.textContent).toContain("BETA");
+});
+
+it("masque la bannière bêta en production", async () => {
+  vi.stubEnv("MODE", "production");
+  await start();
+  expect(document.querySelector(".beta-banner")).toBeNull();
+});
 
 it("bloque le menu du navigateur dans les deux vues et les paramètres", async () => {
   await start();

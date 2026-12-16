@@ -21,6 +21,14 @@ use std::{
     time::Duration,
 };
 
+// Both editions manage the same client, index, rollback journal and download cache.
+const SHARED_DIR: &str = "ArenaReturnsLauncher2";
+pub const PROFILE_DIR: &str = if cfg!(feature = "beta") {
+    "ArenaReturnsLauncher2Beta"
+} else {
+    SHARED_DIR
+};
+
 fn ram_limit(total_bytes: u64) -> u8 {
     let gib = total_bytes as f64 / (1024 * 1024 * 1024) as f64;
     (gib * 0.8).round().clamp(1.0, 6.0) as u8
@@ -121,6 +129,7 @@ pub struct Status {
 pub struct Game {
     pub root: PathBuf,
     pub work: PathBuf,
+    profile: PathBuf,
     http: Client,
     cdn: String,
     developer: Arc<AtomicBool>,
@@ -145,28 +154,50 @@ impl Game {
     }
 
     fn new(base: PathBuf, cdn: String) -> Result<Self> {
+        Self::with_profile(base, cdn, PROFILE_DIR)
+    }
+
+    fn with_profile(base: PathBuf, cdn: String, directory: &str) -> Result<Self> {
         let root = base.join("ArenaReturnsClient");
-        let work = base.join("ArenaReturnsLauncher2");
-        for dir in [&root, &work] {
+        let work = base.join(SHARED_DIR);
+        let profile = base.join(directory);
+        checked_metadata(&root)?;
+        for dir in [&work, &profile] {
             checked_metadata(dir)?;
+            fs::create_dir_all(dir)?;
         }
-        fs::create_dir_all(&work)?;
-        for name in [
-            "index.json",
-            "settings.json",
-            "transaction.json",
-            "backup",
-            "downloads",
-        ] {
+        checked_metadata(&profile.join("settings.json"))?;
+        for name in ["index.json", "transaction.json", "backup", "downloads"] {
             checked_metadata(&work.join(name))?;
         }
         Ok(Self {
             root,
             work,
+            profile,
             http: http::client().build()?,
             cdn,
             developer: Arc::default(),
         })
+    }
+
+    // A process-local Session guard cannot protect the client from the other edition.
+    // The OS releases this lock when the file is dropped, including after a crash.
+    fn lock_client(&self) -> Result<fs::File> {
+        let path = self.work.join("client.lock");
+        checked_metadata(&path)?;
+        let file = fs::File::options()
+            .create(true)
+            .truncate(false)
+            .read(true)
+            .write(true)
+            .open(path)?;
+        match file.try_lock() {
+            Ok(()) => Ok(file),
+            Err(fs::TryLockError::WouldBlock) => anyhow::bail!(
+                "Une autre instance du launcher utilise le jeu. Réessaie dans un instant."
+            ),
+            Err(fs::TryLockError::Error(error)) => Err(error.into()),
+        }
     }
 
     fn blob(&self, hash: &str) -> PathBuf {
@@ -184,7 +215,7 @@ impl Game {
     }
 
     fn read_settings(&self) -> Result<Settings> {
-        let path = self.work.join("settings.json");
+        let path = self.profile.join("settings.json");
         if path.try_exists()? {
             let settings: Settings =
                 serde_json::from_slice(&fs::read(path).context("Lecture de settings.json")?)
@@ -220,7 +251,7 @@ impl Game {
     pub fn save_settings(&self, mut settings: Settings) -> Result<()> {
         settings.validate()?;
         let enabled = std::mem::take(&mut settings.dev_mode_enabled);
-        install::save(&self.work.join("settings.json"), &settings)?;
+        install::save(&self.profile.join("settings.json"), &settings)?;
         self.developer.store(enabled, Ordering::Release);
         Ok(())
     }
@@ -285,9 +316,10 @@ impl Game {
     }
 
     pub fn status(&self) -> Result<Status> {
-        self.recover()?;
         let settings = self.settings()?;
         let published = self.channel_version(&settings);
+        let _lock = self.lock_client()?;
+        self.recover()?;
         self.describe(settings, published)
     }
 
@@ -299,6 +331,7 @@ impl Game {
         if known == Some(&published) || self.work.join("transaction.json").try_exists()? {
             return Ok(None);
         }
+        let _lock = self.lock_client()?;
         self.describe(settings, Ok(published)).map(Some)
     }
 
@@ -354,6 +387,7 @@ impl Game {
     }
 
     pub fn launch(&self, allow_local: bool) -> Result<Status> {
+        let _lock = self.lock_client()?;
         self.recover()?;
         let settings = self.settings()?;
         // A newly available update always takes precedence over local consent.
@@ -370,11 +404,12 @@ impl Game {
             self.verify_local_files()?;
             diagnostics::info("game.launch local version verified, CDN unavailable");
         }
-        java::launch(&self.root, &self.work, &status.settings)?;
+        java::launch(&self.root, &self.profile, &status.settings)?;
         Ok(status)
     }
 
     pub fn update(&self, repair: bool, transfer: &Transfer) -> Result<()> {
+        let _lock = self.lock_client()?;
         self.recover()?;
         let settings = self.settings()?;
         let version = self.remote(&settings)?;
