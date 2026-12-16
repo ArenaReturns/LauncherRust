@@ -25,7 +25,7 @@ jobs:
       matrix:
         include:
           - os: ubuntu-22.04
-            options: --bundles appimage
+            options: --verbose --bundles appimage
           - os: windows-latest
             options: --bundles nsis
           - os: macos-15
@@ -43,6 +43,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libssl-dev
+          # Cargo already strips the launcher. Avoid re-stripping Ubuntu's shared libraries with linuxdeploy.
+          echo "NO_STRIP=1" >> "$GITHUB_ENV"
       - name: Install Rust from rust-toolchain.toml
         run: rustup toolchain install --no-self-update
       - if: runner.os == 'macOS'
