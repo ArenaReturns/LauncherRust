@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Arena Returns Launcher</title>
+    <link rel="preload" href="/logo.webp" as="image" fetchpriority="high" />
+    <style>
+      /* Paint the same backdrop and logo while the WebView loads the app. */
+      #app:empty, .splash {
+        --logo-height: min(34vh, 23vw);
+        --status-height: 115px;
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background:
+          radial-gradient(ellipse at 50% 40%, #28121b91 10%, #1c0d13ce 57%, #11090cf5 100%),
+          url('/background.jpg') center / cover #211313;
+      }
+      #app:empty::before, .splash img {
+        display: block;
+        height: var(--logo-height);
+        margin-inline: auto;
+        filter: drop-shadow(0 10px 24px #100709b0);
+      }
+      #app:empty::before {
+        content: '';
+        width: 100%;
+        margin-bottom: var(--status-height);
+        background: url('/logo.webp') center / contain no-repeat;
+      }
+    </style>
+  </head>
+  <body style="margin:0;background:#191211">
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

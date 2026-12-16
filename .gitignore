@@ -1,0 +1,14 @@
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+*.log
+*.key
+*.key.pub
+.env*
+.DS_Store
+release/
+src-tauri/release.conf.json
+
+dist-linux/
+dist-windows/

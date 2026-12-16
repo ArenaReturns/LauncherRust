@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+image=arena-returns-launcher-build:jammy
+cache="$PWD/src-tauri/target/appimage-build"
+mkdir -p "$cache/home" "$cache/target"
+
+# Keep the host's compiler flags, shared libraries, keys and .env files out of the build.
+docker build --platform linux/amd64 -t "$image" - < scripts/appimage.Dockerfile
+tar -cf - package.json package-lock.json index.html public src tsconfig.json svelte.config.js vite.config.ts \
+  src-tauri/{Cargo.toml,Cargo.lock,build.rs,src,capabilities,icons,tauri.conf.json} |
+  docker run --rm -i --platform linux/amd64 --user "$(id -u):$(id -g)" \
+    --mount "type=bind,src=$cache,dst=/cache" \
+    -e HOME=/cache/home -e CARGO_TARGET_DIR=/cache/target \
+    "$image" bash -eu -c '
+      mkdir -p /tmp/build
+      cd /tmp/build
+      tar -xf -
+      npm ci --no-audit --no-fund
+      npm run tauri build -- --bundles appimage -- --locked
+    '
+
+version=$(node -p "require('./package.json').version")
+mkdir -p dist-linux
+output="dist-linux/ArenaReturnsLauncher-$version-x86_64.AppImage"
+install -m 755 "$cache/target/release/bundle/appimage/Arena Returns Launcher_${version}_amd64.AppImage" "$output"
+sha256sum "$output"

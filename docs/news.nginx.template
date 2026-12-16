@@ -1,0 +1,15 @@
+# In the HTTPS server block for launcher.api.arenareturns.com.
+# Render on the server only. See README.md.
+location = /news {
+    limit_except GET { deny all; }
+    proxy_pass_request_headers off;
+    proxy_pass_request_body off;
+    proxy_set_header Content-Length "";
+    proxy_set_header Content-Type application/json;
+    proxy_set_header User-Agent ArenaReturnsLauncher/4.0.0;
+    proxy_set_header Authorization "Bearer ${ARENA_STRAPI_TOKEN}";
+    proxy_ssl_server_name on;
+    proxy_ssl_verify on;
+    proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+    proxy_pass https://strapi.arenareturns.com/api/articles?sort[0]=publishedAt:desc&pagination[limit]=3&populate=cover;
+}
