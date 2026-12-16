@@ -155,7 +155,7 @@ impl<'a> Transfer<'a> {
                 self.tick(n, false);
             }
         }
-        Ok(format!("{:x}", md5.finalize()))
+        Ok(hex::encode(md5.finalize()))
     }
 
     pub(super) fn matches(&self, path: &Path, hash: &str) -> Result<bool> {
@@ -293,6 +293,14 @@ impl<'a> Transfer<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hash_matches_cdn_format_including_leading_zeroes() {
+        let stop = AtomicBool::new(false);
+        let transfer = Transfer::new(&stop, &|_| {});
+        let hash = transfer.hash(&b"a"[..], std::io::sink(), false).unwrap();
+        assert_eq!(hash, "0cc175b9c0f1b6a831c399e269772661");
+    }
 
     #[test]
     fn estimate_starts_after_connection_and_ignores_cached_files() {

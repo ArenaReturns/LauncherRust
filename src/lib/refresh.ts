@@ -15,9 +15,9 @@ export function everyTenMinutes(refresh: () => void) {
     if (!document.hidden && Date.now() >= due) poll();
   }
 
-  document.addEventListener('visibilitychange', resume);
+  document.addEventListener("visibilitychange", resume);
   return () => {
     clearTimeout(timer);
-    document.removeEventListener('visibilitychange', resume);
+    document.removeEventListener("visibilitychange", resume);
   };
 }

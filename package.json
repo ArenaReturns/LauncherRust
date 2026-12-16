@@ -12,18 +12,18 @@
     "tauri": "tauri"
   },
   "dependencies": {
-    "@fontsource-variable/nunito-sans": "^5.3.1",
-    "@lucide/svelte": "^0.577.0",
-    "@tauri-apps/api": "~2.11.0",
-    "svelte": "^5.55.0"
+    "@fontsource-variable/nunito-sans": "5.3.1",
+    "@lucide/svelte": "1.92.0",
+    "@tauri-apps/api": "2.13.0",
+    "svelte": "5.61.1"
   },
   "devDependencies": {
-    "@sveltejs/vite-plugin-svelte": "^7.0.0",
-    "@tauri-apps/cli": "^2.9.0",
-    "jsdom": "^29.1.1",
-    "svelte-check": "^4.3.0",
-    "typescript": "~5.9.3",
-    "vite": "^8.0.0",
-    "vitest": "^4.1.0"
+    "@sveltejs/vite-plugin-svelte": "7.3.3",
+    "@tauri-apps/cli": "2.13.1",
+    "jsdom": "31.3.0",
+    "svelte-check": "4.8.1",
+    "typescript": "6.0.3",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
   }
 }

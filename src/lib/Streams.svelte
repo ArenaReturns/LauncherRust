@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { Twitch, Users, RotateCw, ArrowUpRight, Radio } from './icons';
-  import { launcher, type Link, type Stream } from './launcher';
+  import { Twitch, Users, RotateCw, ArrowUpRight, Radio } from "./icons";
+  import { launcher, type Link, type Stream } from "./launcher";
 
   let {
     active,
@@ -19,7 +19,7 @@
   let previewMinute = $state(0);
   const featured = $derived(streams.find((s) => s.user_login === selected) ?? streams[0]);
   const viewers = $derived(streams.reduce((sum, stream) => sum + stream.viewer_count, 0));
-  const numbers = new Intl.NumberFormat('fr-FR');
+  const numbers = new Intl.NumberFormat("fr-FR");
 
   async function refresh() {
     if (loading) return;
@@ -49,9 +49,9 @@
 
   function preview(stream: Stream, width: number) {
     const url = stream.thumbnail_url;
-    if (typeof url !== 'string' || !url.startsWith('https://static-cdn.jtvnw.net/')) return;
-    const src = url.replace('{width}', String(width)).replace('{height}', String((width * 9) / 16));
-    return src + (src.includes('?') ? '&' : '?') + 'v=' + previewMinute;
+    if (typeof url !== "string" || !url.startsWith("https://static-cdn.jtvnw.net/")) return;
+    const src = url.replace("{width}", String(width)).replace("{height}", String((width * 9) / 16));
+    return src + (src.includes("?") ? "&" : "?") + "v=" + previewMinute;
   }
 </script>
 
@@ -64,8 +64,8 @@
       draggable="false"
       loading="lazy"
       referrerpolicy="no-referrer"
-      onload={(e) => e.currentTarget.classList.remove('unavailable')}
-      onerror={(e) => e.currentTarget.classList.add('unavailable')}
+      onload={(e) => e.currentTarget.classList.remove("unavailable")}
+      onerror={(e) => e.currentTarget.classList.add("unavailable")}
     />
   {/if}
 {/snippet}
@@ -85,9 +85,9 @@
           Actualisation impossible · Derniers directs connus
         {:else}
           {streams.length}
-          {streams.length > 1 ? 'chaînes' : 'chaîne'} ·
+          {streams.length > 1 ? "chaînes" : "chaîne"} ·
           {numbers.format(viewers)}
-          {viewers > 1 ? 'spectateurs' : 'spectateur'}
+          {viewers > 1 ? "spectateurs" : "spectateur"}
         {/if}
       </span>
       {@render reload()}
@@ -121,7 +121,7 @@
                 <span class="count">
                   <Users size={13} />
                   {numbers.format(stream.viewer_count)}
-                  {stream.language ?? ''}
+                  {stream.language ?? ""}
                 </span>
               </span>
             </button>
@@ -139,8 +139,8 @@
       </h1>
       <p>
         {failed
-          ? 'Impossible de récupérer les chaînes pour le moment. Réessaie dans un instant.'
-          : 'Retrouve ici les joueurs qui diffusent leurs combats sur Arena Returns.'}
+          ? "Impossible de récupérer les chaînes pour le moment. Réessaie dans un instant."
+          : "Retrouve ici les joueurs qui diffusent leurs combats sur Arena Returns."}
       </p>
       <div class="tools">{@render reload()}<span>Actualisation auto chaque minute</span></div>
     </div>
@@ -161,19 +161,19 @@
     flex-direction: column;
   }
   .streams::before {
-    content: '';
+    content: "";
     position: absolute;
     inset: 0;
     z-index: -1;
     background:
       linear-gradient(90deg, #180f1f 0%, #211128 29%, #24122be6 38%, transparent 68%),
       linear-gradient(#1b102776, transparent 50%, #180e21cc),
-      url('/background.jpg') calc(50% + 24vw) center / cover no-repeat;
+      url("/background.jpg") calc(50% + 24vw) center / cover no-repeat;
   }
   .live::before {
     background:
       linear-gradient(115deg, #1d1025ee, #160e1bdd 58%, #140e19f5),
-      url('/background.jpg') center / cover;
+      url("/background.jpg") center / cover;
   }
   .idle {
     margin: auto 0 auto 3vw;
@@ -199,7 +199,7 @@
     letter-spacing: 0.12em;
   }
   .brand::after {
-    content: '';
+    content: "";
     width: 9vw;
     height: 1px;
     background: linear-gradient(90deg, #c59df2, transparent);
@@ -276,7 +276,7 @@
   .mini {
     position: relative;
     overflow: hidden;
-    background: #261b24 url('/background.jpg') center / cover;
+    background: #261b24 url("/background.jpg") center / cover;
     border-radius: 12px;
   }
   img {
@@ -301,7 +301,7 @@
     padding: clamp(14px, min(2vw, 3.2vh), 38px);
   }
   .feature::after {
-    content: '';
+    content: "";
     position: absolute;
     inset: 0;
     background: linear-gradient(transparent 25%, #120916b8 72%, #100916fa);
@@ -385,7 +385,7 @@
   .channels button + button {
     margin-top: 10px;
   }
-  .channels button[aria-pressed='true'] {
+  .channels button[aria-pressed="true"] {
     border-color: #c493f5;
     background-color: #472955e6;
   }

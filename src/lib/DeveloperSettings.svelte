@@ -1,14 +1,14 @@
 <script lang="ts">
-  import { CodeXml, Gamepad2, ShieldAlert } from './icons';
-  import { onMount } from 'svelte';
-  import { launcher, type GameArguments, type Settings } from './launcher';
+  import { CodeXml, Gamepad2, ShieldAlert } from "./icons";
+  import { onMount } from "svelte";
+  import { launcher, type GameArguments, type Settings } from "./launcher";
 
   let { draft = $bindable() }: { draft: Settings } = $props();
   let fields = $state<GameArguments | null>();
-  let filter = $state('');
+  let filter = $state("");
   const visible = $derived(
     fields?.options.filter(({ key, description }) =>
-      (key + ' ' + description).toLowerCase().includes(filter.trim().toLowerCase())
+      (key + " " + description).toLowerCase().includes(filter.trim().toLowerCase())
     ) ?? []
   );
   onMount(() => {
@@ -23,13 +23,13 @@
     const tokens = [];
     for (const { key, type, value } of fields.options) {
       if (!value) continue;
-      if (type === 'boolean' && value === 'true') tokens.push(key);
+      if (type === "boolean" && value === "true") tokens.push(key);
       else {
         const quoted = /[\s"'\\]/.test(value) ? JSON.stringify(value) : value;
-        tokens.push(key + '=' + quoted);
+        tokens.push(key + "=" + quoted);
       }
     }
-    draft.devGameArgs = [...tokens, fields.custom.trim()].filter(Boolean).join(' ');
+    draft.devGameArgs = [...tokens, fields.custom.trim()].filter(Boolean).join(" ");
   }
 </script>
 
@@ -40,15 +40,10 @@
       <fieldset>
         <legend>Canal CDN</legend>
         <div class="channels">
-          {#each ['production', 'staging'] as channel}
+          {#each ["production", "staging"] as channel}
             <label>
-              <input
-                type="radio"
-                name="cdn"
-                value={channel}
-                bind:group={draft.devCdnEnvironment}
-              />
-              <span>{channel === 'production' ? 'Production' : 'Staging'}</span>
+              <input type="radio" name="cdn" value={channel} bind:group={draft.devCdnEnvironment} />
+              <span>{channel === "production" ? "Production" : "Staging"}</span>
             </label>
           {/each}
         </div>
@@ -70,8 +65,7 @@
         rows="2"
         spellcheck="false"
         placeholder="-Ddebug=true"
-        bind:value={draft.devExtraJavaArgs}
-      ></textarea>
+        bind:value={draft.devExtraJavaArgs}></textarea>
     </label>
     {#if fields}
       <label>
@@ -84,8 +78,7 @@
           oninput={(event) => {
             if (fields) fields.custom = event.currentTarget.value;
             update();
-          }}
-        ></textarea>
+          }}></textarea>
       </label>
     {/if}
     <p class="warning">
@@ -111,26 +104,26 @@
         {#each visible as field (field.key)}
           <label class="field">
             <span>{field.key}</span>
-            {#if field.type === 'boolean'}
+            {#if field.type === "boolean"}
               <input
                 type="checkbox"
                 role="switch"
                 aria-label={field.key}
-                checked={field.value === 'true'}
+                checked={field.value === "true"}
                 onchange={(event) => {
-                  field.value = event.currentTarget.checked ? 'true' : null;
+                  field.value = event.currentTarget.checked ? "true" : null;
                   update();
                 }}
               />
             {/if}
             <small>{field.description}</small>
-            {#if field.type !== 'boolean'}
+            {#if field.type !== "boolean"}
               <input
-                type={field.type === 'number' ? 'number' : 'text'}
+                type={field.type === "number" ? "number" : "text"}
                 aria-label={field.key}
-                step={field.type === 'number' ? 'any' : undefined}
+                step={field.type === "number" ? "any" : undefined}
                 spellcheck="false"
-                value={field.value ?? ''}
+                value={field.value ?? ""}
                 oninput={(event) => {
                   field.value = event.currentTarget.value;
                   update();
@@ -153,8 +146,7 @@
           rows="6"
           spellcheck="false"
           placeholder="DEV_MODE PROFIL=Test"
-          bind:value={draft.devGameArgs}
-        ></textarea>
+          bind:value={draft.devGameArgs}></textarea>
       </label>
     {/if}
   </section>
@@ -246,7 +238,7 @@
     text-decoration: underline;
     text-underline-offset: 3px;
   }
-  input:not([type='radio']),
+  input:not([type="radio"]),
   textarea {
     color: var(--cream);
     background-color: #180f11b8;
@@ -254,7 +246,7 @@
     border-radius: 7px;
     padding: 9px 11px;
     font:
-      14px/1.35 'Nunito Sans Variable',
+      14px/1.35 "Nunito Sans Variable",
       sans-serif;
     min-width: 0;
     width: 100%;
@@ -320,10 +312,10 @@
     font-size: 13px;
   }
   .field small,
-  .field input:not([type='checkbox']) {
+  .field input:not([type="checkbox"]) {
     grid-column: 1 / -1;
   }
-  input[type='checkbox'] {
+  input[type="checkbox"] {
     appearance: none;
     cursor: pointer;
     width: 36px;
@@ -333,23 +325,23 @@
     border-radius: 12px;
     border-color: #7f6254;
   }
-  input[type='checkbox']::before {
+  input[type="checkbox"]::before {
     display: block;
-    content: '';
+    content: "";
     background: #dbc6bc;
     width: 12px;
     height: 12px;
     border-radius: 50%;
   }
-  input[type='checkbox']:checked {
+  input[type="checkbox"]:checked {
     background: #ffb449;
     border-color: #ffd888;
   }
-  input[type='checkbox']:checked::before {
+  input[type="checkbox"]:checked::before {
     transform: translateX(16px);
     background: #462213;
   }
-  input[type='checkbox']:focus-visible {
+  input[type="checkbox"]:focus-visible {
     box-shadow: inset 0 0 0 2px var(--cream);
   }
   @media (max-height: 675px) {
@@ -359,7 +351,7 @@
     textarea {
       height: 51px;
     }
-    input:not([type='radio']),
+    input:not([type="radio"]),
     textarea {
       padding: 6px 9px;
     }

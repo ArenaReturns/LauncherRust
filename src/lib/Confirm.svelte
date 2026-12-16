@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import { CodeXml, Save, X } from './icons';
+  import { onMount } from "svelte";
+  import { CodeXml, Save, X } from "./icons";
 
   let {
     activation = false,
@@ -32,7 +32,7 @@
   <div class="ornament-line">
     {#if activation}<CodeXml size={28} />{:else}<Save size={24} />{/if}
   </div>
-  <h2 id="confirm-title">{activation ? 'Mode développeur' : 'Modifications non sauvegardées'}</h2>
+  <h2 id="confirm-title">{activation ? "Mode développeur" : "Modifications non sauvegardées"}</h2>
   <p id="confirm-body">
     {#if activation}
       Ce mode est réservé aux développeurs et au diagnostic des problèmes techniques du jeu.
@@ -42,8 +42,8 @@
     {/if}
   </p>
   <div class="choices">
-    <button class="soft" onclick={decline}>{activation ? 'Non' : 'Annuler les modifications'}</button>
-    <button class="gold" onclick={accept}>{activation ? 'Oui' : 'Sauvegarder'}</button>
+    <button class="soft" onclick={decline}>{activation ? "Non" : "Annuler les modifications"}</button>
+    <button class="gold" onclick={accept}>{activation ? "Oui" : "Sauvegarder"}</button>
   </div>
 </dialog>
 
@@ -79,7 +79,7 @@
   }
   .ornament-line::before,
   .ornament-line::after {
-    content: '';
+    content: "";
     width: 75px;
     height: 1px;
     background: linear-gradient(90deg, transparent, #dda557);

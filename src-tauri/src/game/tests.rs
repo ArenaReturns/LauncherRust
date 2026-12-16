@@ -11,7 +11,7 @@ use std::sync::{
 };
 
 fn hash(data: &[u8]) -> String {
-    format!("{:x}", Md5::digest(data))
+    hex::encode(Md5::digest(data))
 }
 
 #[test]

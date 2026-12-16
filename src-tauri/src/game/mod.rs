@@ -27,7 +27,13 @@ fn ram_limit(total_bytes: u64) -> u8 {
 }
 
 static MAX_RAM: LazyLock<u8> = LazyLock::new(|| {
-    let mut system = sysinfo::System::new();
+    let mut system = match sysinfo::System::new() {
+        Ok(system) => system,
+        Err(error) => {
+            diagnostics::error("system.memory", error);
+            return 2;
+        }
+    };
     system.refresh_memory_specifics(sysinfo::MemoryRefreshKind::nothing().with_ram());
     ram_limit(system.total_memory())
 });

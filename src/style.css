@@ -1,7 +1,7 @@
-@import '@fontsource-variable/nunito-sans';
+@import "@fontsource-variable/nunito-sans";
 @font-face {
   font-family: Arena;
-  src: url('/CopperplateBold.ttf') format('truetype');
+  src: url("/CopperplateBold.ttf") format("truetype");
   font-weight: 700;
 }
 
@@ -11,7 +11,7 @@
   --line: #ffdb9430;
   --frame: clamp(24px, 3.2vw, 64px);
   font:
-    16px 'Nunito Sans Variable',
+    16px "Nunito Sans Variable",
     sans-serif;
   color: var(--cream);
   accent-color: #f5ae47;
@@ -96,7 +96,7 @@ button svg {
   background: radial-gradient(ellipse at 42% 52%, #994f30, #3d2221 46%, #170e12 80%);
 }
 .art::before {
-  content: '';
+  content: "";
   position: absolute;
   /* Keep the duel below the links. The faces are 52% down the 16:9 illustration. */
   inset: calc(71% - 26.4vw) 0 0;
@@ -104,7 +104,7 @@ button svg {
     linear-gradient(90deg, transparent 53%, #160e1275 67%, #170f12 74%),
     radial-gradient(ellipse 42% 72% at 8% 7%, #120c10e3 4%, #180c0de0 50%, transparent 100%),
     linear-gradient(transparent 65%, #160e102e 90%, #160e108c),
-    url('/background.jpg') calc(50% - 20vw) 0% / 90vw auto no-repeat;
+    url("/background.jpg") calc(50% - 20vw) 0% / 90vw auto no-repeat;
   mask-image: linear-gradient(180deg, transparent 0, black 6vw);
   -webkit-mask-image: linear-gradient(180deg, transparent 0, black 6vw);
 }
@@ -159,13 +159,13 @@ nav {
   font-variant-numeric: tabular-nums;
   line-height: 20px;
 }
-.tabs [aria-pressed='true'] {
+.tabs [aria-pressed="true"] {
   color: #ffda8e;
   position: relative;
   background: linear-gradient(transparent 25%, #ffb32915);
 }
-.tabs [aria-pressed='true']::after {
-  content: '';
+.tabs [aria-pressed="true"]::after {
+  content: "";
   position: absolute;
   top: calc(100% - 1px);
   height: 2px;
@@ -174,8 +174,8 @@ nav {
   background: linear-gradient(90deg, transparent, #fab449 15%, #ffe8a3, #fab449 85%, transparent);
   box-shadow: 0 1px 12px #ffc7586b;
 }
-.tabs [aria-pressed='true']::before {
-  content: '';
+.tabs [aria-pressed="true"]::before {
+  content: "";
   position: absolute;
   width: 8px;
   height: 8px;
@@ -235,7 +235,7 @@ nav {
 }
 .divider::before,
 .divider::after {
-  content: '';
+  content: "";
   height: 1px;
   flex: 1;
   background: linear-gradient(90deg, transparent, #ffce74);
@@ -293,7 +293,7 @@ nav {
 }
 .dock::before {
   position: absolute;
-  content: '';
+  content: "";
   top: -3px;
   height: 1px;
   width: 100%;
@@ -312,7 +312,7 @@ nav {
 }
 .ornament::before,
 .ornament::after {
-  content: '';
+  content: "";
   position: absolute;
   width: 51px;
   height: 44px;
@@ -372,7 +372,7 @@ nav {
 }
 .launch::before,
 .launch::after {
-  content: '';
+  content: "";
   position: absolute;
   clip-path: var(--shape);
   pointer-events: none;
@@ -412,7 +412,7 @@ nav {
 }
 .launch span::before,
 .launch span::after {
-  content: '';
+  content: "";
   height: 6px;
   width: 6px;
   background: #9a480e;

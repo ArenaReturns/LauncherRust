@@ -6,7 +6,9 @@ Application de bureau Tauri 2 avec Svelte 5, TypeScript et Rust. Le client Java,
 
 ## Développement
 
-Installer Node 24, Rust stable et les [prérequis Tauri de la plateforme](https://v2.tauri.app/start/prerequisites/). Sous Linux, prévoir WebKitGTK 4.1 et GTK 3.
+Installer Node 24, [rustup](https://rustup.rs/) et les [prérequis Tauri de la plateforme](https://v2.tauri.app/start/prerequisites/). Sous Linux, prévoir WebKitGTK 4.1 et GTK 3.
+
+Le fichier `rust-toolchain.toml` fixe la version de Rust pour le développement, la CI et le build AppImage. La valeur `rust-version` de `src-tauri/Cargo.toml` indique le minimum requis par le projet.
 
 ```sh
 npm ci

@@ -7,7 +7,8 @@ cache="$PWD/src-tauri/target/appimage-build"
 mkdir -p "$cache/home" "$cache/target"
 
 # Keep the host's compiler flags, shared libraries, keys and .env files out of the build.
-docker build --platform linux/amd64 -t "$image" - < scripts/appimage.Dockerfile
+rust_version=$(awk -F '"' '/^channel = / {print $2}' rust-toolchain.toml)
+docker build --platform linux/amd64 --build-arg "RUST_VERSION=$rust_version" -t "$image" - < scripts/appimage.Dockerfile
 tar -cf - package.json package-lock.json index.html public src tsconfig.json svelte.config.js vite.config.ts \
   src-tauri/{Cargo.toml,Cargo.lock,build.rs,src,capabilities,icons,tauri.conf.json} |
   docker run --rm -i --platform linux/amd64 --user "$(id -u):$(id -g)" \

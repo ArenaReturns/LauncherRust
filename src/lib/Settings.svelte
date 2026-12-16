@@ -15,11 +15,11 @@
     Terminal,
     Wrench,
     X
-  } from './icons';
-  import { onMount, untrack } from 'svelte';
-  import { desktop, launcher, type Settings, type Status, type Link } from './launcher';
-  import Confirm from './Confirm.svelte';
-  import DeveloperSettings from './DeveloperSettings.svelte';
+  } from "./icons";
+  import { onMount, untrack } from "svelte";
+  import { desktop, launcher, type Settings, type Status, type Link } from "./launcher";
+  import Confirm from "./Confirm.svelte";
+  import DeveloperSettings from "./DeveloperSettings.svelte";
 
   let {
     developer,
@@ -42,16 +42,16 @@
   } = $props();
 
   let draft = $state(untrack(() => (status ? { ...status.settings } : null)));
-  let error = $state('');
+  let error = $state("");
   let saving = $state(false);
-  type Action = 'close' | 'check' | 'repair' | 'disable';
+  type Action = "close" | "check" | "repair" | "disable";
   let pending = $state<Action | null>(null);
   const changed = $derived(draft && status && JSON.stringify(draft) !== JSON.stringify(status.settings));
   let dialog: HTMLDialogElement;
   onMount(() => dialog.showModal());
 
   async function open(target: Link) {
-    error = '';
+    error = "";
     try {
       await launcher.open(target);
     } catch (e) {
@@ -59,7 +59,7 @@
     }
   }
 
-  function requestClose(action: Action = 'close') {
+  function requestClose(action: Action = "close") {
     if (saving || pending) return;
     if (changed) pending = action;
     else void finish(action, false);
@@ -67,18 +67,18 @@
 
   async function finish(action: Action, persist: boolean) {
     pending = null;
-    if (persist || action === 'disable') {
-      if (!(await submit(action === 'disable', persist))) return;
+    if (persist || action === "disable") {
+      if (!(await submit(action === "disable", persist))) return;
     }
-    if (action === 'check') check();
-    else if (action === 'repair') repair();
-    else if (!persist && action === 'close') close();
+    if (action === "check") check();
+    else if (action === "repair") repair();
+    else if (!persist && action === "close") close();
   }
 
   async function submit(disable = false, persist = true) {
     if (!draft || !status || saving) return;
     saving = true;
-    error = '';
+    error = "";
     try {
       const next = persist ? $state.snapshot(draft) : { ...status.settings };
       if (developer) next.devModeEnabled = !disable;
@@ -103,17 +103,19 @@
 >
   <header>
     <h2 id="settings-title">
-      <span class="emblem"
-        >{#if developer}<CodeXml />{:else}<Settings2 />{/if}</span
-      >
-      {developer ? 'Mode développeur' : 'Paramètres'}
+      <span class="emblem">
+        {#if developer}<CodeXml />{:else}<Settings2 />{/if}
+      </span>
+      {developer ? "Mode développeur" : "Paramètres"}
     </h2>
     <button
       class="icon"
       aria-label="Fermer les paramètres"
       disabled={saving}
-      onclick={() => requestClose()}><X size={21} /></button
+      onclick={() => requestClose()}
     >
+      <X size={21} />
+    </button>
   </header>
 
   <div class="content" inert={saving}>
@@ -135,8 +137,8 @@
               max={status.maxRam}
               disabled={status.maxRam === 1}
               step="1"
-              style:--fill={((draft.gameRamAllocation - 1) / Math.max(1, status.maxRam - 1)) * 100 + '%'}
-              aria-valuetext={draft.gameRamAllocation + ' Go'}
+              style:--fill={((draft.gameRamAllocation - 1) / Math.max(1, status.maxRam - 1)) * 100 + "%"}
+              aria-valuetext={draft.gameRamAllocation + " Go"}
               bind:value={draft.gameRamAllocation}
             />
             <div class="scale"><span>1 Go</span><span>{status.maxRam} Go</span></div>
@@ -144,12 +146,12 @@
             <h3><HardDrive />Installation</h3>
             <p class="path">{status.folder}</p>
             <div class="tools">
-              <button disabled={!desktop || !status.local} onclick={() => open('folder')}>
+              <button disabled={!desktop || !status.local} onclick={() => open("folder")}>
                 <FolderOpen /> Dossier du jeu
               </button>
               <button
                 disabled={!desktop || !status.local || !!status.error}
-                onclick={() => requestClose('repair')}
+                onclick={() => requestClose("repair")}
               >
                 <Wrench /> Réparer
               </button>
@@ -169,7 +171,7 @@
               min="1"
               max="10"
               step="1"
-              style:--fill={((draft.concurrentDownloads - 1) / 9) * 100 + '%'}
+              style:--fill={((draft.concurrentDownloads - 1) / 9) * 100 + "%"}
               bind:value={draft.concurrentDownloads}
             />
             <div class="scale"><span>1</span><span>10</span></div>
@@ -178,13 +180,13 @@
           <h3><ScrollText />Diagnostics</h3>
           <p>Journaux utiles en cas de problème.</p>
           <div class="diagnostics">
-            <button disabled={!desktop} onclick={() => open('launcherLogs')}>
+            <button disabled={!desktop} onclick={() => open("launcherLogs")}>
               <FileText /> Logs launcher <ArrowUpRight />
             </button>
-            <button disabled={!desktop} onclick={() => open('clientLogs')}>
+            <button disabled={!desktop} onclick={() => open("clientLogs")}>
               <FileText /> Logs client <ArrowUpRight />
             </button>
-            <button disabled={!desktop} onclick={() => open('javaLog')}>
+            <button disabled={!desktop} onclick={() => open("javaLog")}>
               <Terminal /> Sortie Java <ArrowUpRight />
             </button>
           </div>
@@ -196,9 +198,9 @@
   <footer>
     {#if developer}
       {#if status?.settings.devModeEnabled}
-        <button class="link" disabled={saving} onclick={() => requestClose('disable')}
-          ><Power size={16} /> Désactiver le mode développeur</button
-        >
+        <button class="link" disabled={saving} onclick={() => requestClose("disable")}>
+          <Power size={16} /> Désactiver le mode développeur
+        </button>
       {:else}
         <small>Enregistre pour activer ces réglages.</small>
       {/if}
@@ -206,9 +208,9 @@
       <div class="build">
         <strong>Launcher {version}</strong>
         {#if status?.updaterEnabled}
-          <button class="link" disabled={saving || paused} onclick={() => requestClose('check')}
-            ><RefreshCw size={13} /> Vérifier et installer les mises à jour</button
-          >
+          <button class="link" disabled={saving || paused} onclick={() => requestClose("check")}>
+            <RefreshCw size={13} /> Vérifier et installer les mises à jour
+          </button>
         {:else if status}
           <small>Version locale · Mises à jour désactivées</small>
         {/if}
@@ -217,7 +219,7 @@
     <button class="cancel" disabled={saving} onclick={() => requestClose()}>Fermer</button>
     {#if draft}
       <button class="gold" disabled={!desktop || saving} onclick={() => submit()}>
-        <Check size={17} strokeWidth={3} />{saving ? 'Enregistrement…' : 'Enregistrer'}
+        <Check size={17} strokeWidth={3} />{saving ? "Enregistrement…" : "Enregistrer"}
       </button>
     {/if}
   </footer>
@@ -278,10 +280,10 @@
     min-height: clamp(70px, 11vh, 90px);
     background:
       linear-gradient(95deg, #251717 22%, #311913e8 44%, #351b1366 76%, #1b1014c4 100%),
-      url('/background.jpg') center 53% / cover;
+      url("/background.jpg") center 53% / cover;
   }
   header::after {
-    content: '';
+    content: "";
     position: absolute;
     inset: auto 0 0;
     height: 1px;
@@ -365,7 +367,7 @@
     color: var(--gold);
     font-size: 16px;
   }
-  input[type='range'] {
+  input[type="range"] {
     display: block;
     appearance: none;
     width: 100%;
@@ -375,7 +377,7 @@
       100% 5px no-repeat;
     cursor: pointer;
   }
-  input[type='range']::-webkit-slider-thumb {
+  input[type="range"]::-webkit-slider-thumb {
     appearance: none;
     width: 16px;
     height: 16px;

@@ -1,19 +1,19 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import type { windowControls } from './launcher';
+  import { onMount } from "svelte";
+  import type { windowControls } from "./launcher";
 
-  type Controls = Pick<NonNullable<typeof windowControls>, 'startResizeDragging' | 'isMaximized'>;
+  type Controls = Pick<NonNullable<typeof windowControls>, "startResizeDragging" | "isMaximized">;
   let { controls, onerror }: { controls: Controls; onerror: (error: unknown) => void } = $props();
 
   const edges = [
-    'North',
-    'South',
-    'West',
-    'East',
-    'NorthWest',
-    'NorthEast',
-    'SouthWest',
-    'SouthEast'
+    "North",
+    "South",
+    "West",
+    "East",
+    "NorthWest",
+    "NorthEast",
+    "SouthWest",
+    "SouthEast"
   ] as const;
   let maximized = $state(false);
 
@@ -27,9 +27,9 @@
       timer = window.setTimeout(() => sync().catch(onerror), 100);
     }
     void sync().catch(onerror);
-    window.addEventListener('resize', resized);
+    window.addEventListener("resize", resized);
     return () => {
-      window.removeEventListener('resize', resized);
+      window.removeEventListener("resize", resized);
       window.clearTimeout(timer);
     };
   });

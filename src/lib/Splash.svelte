@@ -1,25 +1,25 @@
 <script lang="ts">
-  import { Minus, X } from './icons';
-  import { bytes, windowControls, type SplashState } from './launcher';
+  import { Minus, X } from "./icons";
+  import { bytes, windowControls, type SplashState } from "./launcher";
 
   let { state, version }: { state: SplashState; version: string } = $props();
 
   const message = $derived.by(() => {
     switch (state.phase) {
-      case 'checking':
-        return 'Vérification des mises à jour du launcher…';
-      case 'downloading':
+      case "checking":
+        return "Vérification des mises à jour du launcher…";
+      case "downloading":
         return `Téléchargement du launcher ${state.version}`;
-      case 'verifying':
-        return 'Vérification de la signature…';
-      case 'installing':
-        return 'Installation et redémarrage du launcher…';
-      case 'game':
-        return 'Vérification de la version du jeu…';
+      case "verifying":
+        return "Vérification de la signature…";
+      case "installing":
+        return "Installation et redémarrage du launcher…";
+      case "game":
+        return "Vérification de la version du jeu…";
     }
   });
   const percent = $derived(
-    state.phase === 'downloading' && state.total
+    state.phase === "downloading" && state.total
       ? Math.min(100, Math.floor((100 * state.received) / state.total))
       : null
   );
@@ -33,7 +33,7 @@
     <button
       class="icon quit"
       aria-label="Fermer"
-      disabled={state.phase === 'installing'}
+      disabled={state.phase === "installing"}
       onclick={() => windowControls?.close()}
     >
       <X size={20} />
@@ -42,10 +42,10 @@
   <div class="center">
     <img src="/logo.webp" draggable="false" alt="Arena Returns" />
     <div class="meter" class:waiting={percent === null}>
-      <div class="track"><span style:width={percent === null ? '32%' : percent + '%'}></span></div>
+      <div class="track"><span style:width={percent === null ? "32%" : percent + "%"}></span></div>
     </div>
     <div role="status">{message}</div>
-    {#if state.phase === 'downloading'}
+    {#if state.phase === "downloading"}
       <small>
         {bytes(state.received)}{#if state.total}{` / ${bytes(state.total)} · ${percent} %`}{/if}
       </small>
@@ -81,7 +81,7 @@
   }
   .meter::before,
   .meter::after {
-    content: '';
+    content: "";
     position: absolute;
     width: 7px;
     height: 7px;

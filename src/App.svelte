@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount } from "svelte";
   import {
     Swords,
     Twitch,
@@ -18,7 +18,7 @@
     Check,
     Maximize,
     Wrench
-  } from './lib/icons';
+  } from "./lib/icons";
   import {
     desktop,
     launcher,
@@ -30,62 +30,63 @@
     type Progress,
     type Link,
     type Settings as Preferences
-  } from './lib/launcher';
-  import Confirm from './lib/Confirm.svelte';
-  import SettingsPanel from './lib/Settings.svelte';
-  import WindowEdges from './lib/WindowEdges.svelte';
-  import News from './lib/News.svelte';
-  import Streams from './lib/Streams.svelte';
-  import Splash from './lib/Splash.svelte';
-  import { everyTenMinutes } from './lib/refresh';
-  import { version as packageVersion } from '../package.json';
+  } from "./lib/launcher";
+  import Confirm from "./lib/Confirm.svelte";
+  import SettingsPanel from "./lib/Settings.svelte";
+  import WindowEdges from "./lib/WindowEdges.svelte";
+  import News from "./lib/News.svelte";
+  import Streams from "./lib/Streams.svelte";
+  import Splash from "./lib/Splash.svelte";
+  import { everyTenMinutes } from "./lib/refresh";
+  import { version as packageVersion } from "../package.json";
 
   const MIN_LAUNCH_MS = 4_000;
 
-  type Job = 'loading' | 'saving' | 'launching' | 'transfer' | 'updating' | 'stopping';
+  type Job = "loading" | "saving" | "launching" | "transfer" | "updating" | "stopping";
   let job = $state<Job | null>(null);
   let status = $state.raw<Status | null>(null);
   let progress = $state.raw<Progress | null>(null);
-  let suspended = $state<'repair' | 'update' | null>(null);
-  let view = $state<'game' | 'twitch'>('game');
+  let suspended = $state<"repair" | "update" | null>(null);
+  let view = $state<"game" | "twitch">("game");
   let liveCount = $state(0);
-  let panel = $state<'general' | 'developer' | 'activate' | null>(null);
+  let panel = $state<"general" | "developer" | "activate" | null>(null);
   let developerUnlocked = $state(false);
   let shortcutIndex = 0;
-  let splash = $state.raw<SplashState | null>(desktop ? { phase: 'checking' } : null);
+  let splash = $state.raw<SplashState | null>(desktop ? { phase: "checking" } : null);
   let notice = $state<{ text: string; error: boolean } | null>(null);
 
   const version = $derived(status?.launcherVersion ?? packageVersion);
-  const transferring = $derived(job === 'transfer' || job === 'stopping');
-  const canPause = $derived(job === 'transfer' && !!progress && progress.phase !== 'installing');
+  const transferring = $derived(job === "transfer" || job === "stopping");
+  const canPause = $derived(job === "transfer" && !!progress && progress.phase !== "installing");
   const label = $derived.by(() => {
-    if (canPause) return 'Pause';
-    if (job === 'transfer') return progress ? 'Installation' : 'Préparation';
-    if (job === 'stopping') return 'Arrêt…';
-    if (job === 'launching') return 'Lancement';
-    if (job === 'updating') return 'Mise à jour';
-    if (job) return 'Vérification';
-    return suspended ? 'Reprendre' : primary(status);
+    if (canPause) return "Pause";
+    if (job === "transfer") return progress ? "Installation" : "Préparation";
+    if (job === "stopping") return "Arrêt…";
+    if (job === "launching") return "Lancement";
+    if (job === "updating") return "Mise à jour";
+    if (job) return "Vérification";
+    return suspended ? "Reprendre" : primary(status);
   });
   const detail = $derived.by(() => {
-    if (job === 'updating') return 'Mise à jour du launcher…';
-    if (job === 'launching') return status?.canLaunchLocal ? 'Contrôle des fichiers…' : 'Ouverture du jeu…';
-    if (job === 'stopping') return 'Interruption du transfert…';
+    if (job === "updating") return "Mise à jour du launcher…";
+    if (job === "launching")
+      return status?.canLaunchLocal ? "Contrôle des fichiers…" : "Ouverture du jeu…";
+    if (job === "stopping") return "Interruption du transfert…";
     if (transferring) {
-      if (!progress) return 'Préparation des fichiers…';
-      if (progress.phase === 'installing') return 'Installation des fichiers vérifiés…';
-      if (progress.phase === 'checking') return 'Vérification des fichiers';
-      if (!progress.bytes) return 'Téléchargement…';
-      const received = bytes(progress.bytes) + ' reçus';
-      return progress.speed === null ? received : received + ' · ' + bytes(progress.speed) + '/s';
+      if (!progress) return "Préparation des fichiers…";
+      if (progress.phase === "installing") return "Installation des fichiers vérifiés…";
+      if (progress.phase === "checking") return "Vérification des fichiers";
+      if (!progress.bytes) return "Téléchargement…";
+      const received = bytes(progress.bytes) + " reçus";
+      return progress.speed === null ? received : received + " · " + bytes(progress.speed) + "/s";
     }
-    if (job) return 'Vérification de la version…';
-    if (suspended) return 'Téléchargement en pause';
-    if (status?.canLaunchLocal) return 'Version non vérifiée';
-    if (!status || status.error) return 'Vérification indisponible';
-    if (status.ready) return 'Jeu à jour';
-    if (!status.local) return 'Jeu non installé';
-    return status.local === status.remote ? 'Installation à vérifier' : 'Mise à jour disponible';
+    if (job) return "Vérification de la version…";
+    if (suspended) return "Téléchargement en pause";
+    if (status?.canLaunchLocal) return "Version non vérifiée";
+    if (!status || status.error) return "Vérification indisponible";
+    if (status.ready) return "Jeu à jour";
+    if (!status.local) return "Jeu non installé";
+    return status.local === status.remote ? "Installation à vérifier" : "Mise à jour disponible";
   });
 
   function message(text: string, error = false) {
@@ -100,8 +101,8 @@
   }
   async function updateLauncher(startup: boolean) {
     if (job || suspended) return;
-    job = 'updating';
-    splash = { phase: 'checking' };
+    job = "updating";
+    splash = { phase: "checking" };
     notice = null;
     let failed = false;
     try {
@@ -112,21 +113,21 @@
       job = null;
     }
     if (startup) {
-      splash = { phase: 'game' };
-      await run('loading');
+      splash = { phase: "game" };
+      await run("loading");
     }
     splash = null;
     if (failed && !notice && !status?.error)
-      message('Mise à jour du launcher indisponible. Nouvel essai au prochain démarrage.', true);
-    if (!failed && !startup) message('Le launcher est à jour.');
+      message("Mise à jour du launcher indisponible. Nouvel essai au prochain démarrage.", true);
+    if (!failed && !startup) message("Le launcher est à jour.");
   }
 
-  async function run(action: 'loading' | 'launching' | 'transfer', task?: () => Promise<void>) {
+  async function run(action: "loading" | "launching" | "transfer", task?: () => Promise<void>) {
     if (job) return;
     job = action;
     notice = null;
     suspended = null;
-    let refreshStatus = action !== 'launching';
+    let refreshStatus = action !== "launching";
     try {
       if (task) await task();
     } catch (e) {
@@ -135,7 +136,7 @@
     }
     try {
       if (refreshStatus && !suspended) {
-        job = 'loading';
+        job = "loading";
         status = await launcher.status();
       }
     } catch (e) {
@@ -149,33 +150,33 @@
 
   function transfer(repair: boolean) {
     panel = null;
-    return run('transfer', async () => {
+    return run("transfer", async () => {
       const completed = await launcher.update(repair, (p) => {
         progress = p;
       });
-      if (!completed) suspended = repair ? 'repair' : 'update';
-      else if (repair) message('Vérification terminée. Les fichiers du jeu sont intacts.');
+      if (!completed) suspended = repair ? "repair" : "update";
+      else if (repair) message("Vérification terminée. Les fichiers du jeu sont intacts.");
     });
   }
 
   async function act() {
     if (canPause) {
-      job = 'stopping';
+      job = "stopping";
       try {
         await launcher.pause();
       } catch (e) {
-        if (job === 'stopping') job = 'transfer';
+        if (job === "stopping") job = "transfer";
         message(String(e), true);
       }
       return;
     }
     if (job) return;
-    if (!desktop) return message('Ouvre l’application de bureau pour installer le jeu.');
-    if (suspended) return transfer(suspended === 'repair');
-    if (!status || (status.error && !status.canLaunchLocal)) return run('loading');
+    if (!desktop) return message("Ouvre l’application de bureau pour installer le jeu.");
+    if (suspended) return transfer(suspended === "repair");
+    if (!status || (status.error && !status.canLaunchLocal)) return run("loading");
     if (status.ready || status.canLaunchLocal) {
       const allowLocal = status.canLaunchLocal;
-      return run('launching', async () => {
+      return run("launching", async () => {
         const [current] = await Promise.all([
           launcher.launch(allowLocal),
           new Promise<void>((resolve) => setTimeout(resolve, MIN_LAUNCH_MS))
@@ -187,20 +188,20 @@
   }
 
   async function save(draft: Preferences) {
-    job = 'saving';
+    job = "saving";
     try {
       await launcher.save(draft);
     } finally {
       job = null;
     }
-    if (panel === 'developer') developerUnlocked = draft.devModeEnabled;
+    if (panel === "developer") developerUnlocked = draft.devModeEnabled;
     panel = null;
     if (suspended && status && sameGameTarget(status.settings, draft)) {
       status = { ...status, settings: draft };
       return;
     }
     status = null;
-    await run('loading');
+    await run("loading");
   }
 
   function sameGameTarget(previous: Preferences, next: Preferences) {
@@ -212,8 +213,8 @@
   }
 
   function shortcut(event: KeyboardEvent) {
-    const code = 'devmode';
-    if (event.repeat || event.key === 'Shift') return;
+    const code = "devmode";
+    if (event.repeat || event.key === "Shift") return;
     if (
       panel ||
       job ||
@@ -223,7 +224,7 @@
       event.ctrlKey ||
       event.metaKey ||
       (event.target instanceof Element &&
-        event.target.closest('input, textarea, select, [contenteditable]'))
+        event.target.closest("input, textarea, select, [contenteditable]"))
     ) {
       shortcutIndex = 0;
       return;
@@ -232,7 +233,7 @@
     shortcutIndex = key === code[shortcutIndex] ? shortcutIndex + 1 : key === code[0] ? 1 : 0;
     if (shortcutIndex === code.length) {
       shortcutIndex = 0;
-      if (!developerUnlocked && !status.settings.devModeEnabled) panel = 'activate';
+      if (!developerUnlocked && !status.settings.devModeEnabled) panel = "activate";
     }
   }
 
@@ -263,7 +264,7 @@
 
   onMount(() => {
     if (desktop) void updateLauncher(true);
-    else void run('loading');
+    else void run("loading");
   });
 </script>
 
@@ -278,21 +279,21 @@
 {/if}
 
 <div class="launcher" inert={!!splash}>
-  {#if windowControls && import.meta.env.TAURI_ENV_PLATFORM !== 'darwin'}
+  {#if windowControls && import.meta.env.TAURI_ENV_PLATFORM !== "darwin"}
     <!-- AppKit handles native border resizing. Tauri drag-resize is unsupported on macOS. -->
     <WindowEdges controls={windowControls} onerror={(error) => message(String(error), true)} />
   {/if}
-  <div class="art" hidden={view !== 'game'}></div>
+  <div class="art" hidden={view !== "game"}></div>
   <nav data-tauri-drag-region aria-label="Navigation principale">
     <img class="crest" src="/crest.png" alt="" draggable="false" data-tauri-drag-region />
     <div class="tabs">
-      <button aria-pressed={view === 'game'} onclick={() => (view = 'game')}><Swords /> Jeu</button>
+      <button aria-pressed={view === "game"} onclick={() => (view = "game")}><Swords /> Jeu</button>
       <button
-        aria-pressed={view === 'twitch'}
-        onclick={() => (view = 'twitch')}
+        aria-pressed={view === "twitch"}
+        onclick={() => (view = "twitch")}
         aria-label={liveCount
-          ? `Twitch, ${liveCount} ${liveCount === 1 ? 'direct' : 'directs'}`
-          : 'Twitch'}
+          ? `Twitch, ${liveCount} ${liveCount === 1 ? "direct" : "directs"}`
+          : "Twitch"}
       >
         <Twitch /> Twitch
         {#if liveCount > 0}
@@ -306,7 +307,7 @@
         class="icon dev-tools"
         aria-label="Paramètres développeur"
         disabled={!!job || !status}
-        onclick={() => (panel = 'developer')}
+        onclick={() => (panel = "developer")}
       >
         <CodeXml size={22} />
       </button>
@@ -315,7 +316,7 @@
       class="icon gear"
       aria-label="Paramètres"
       disabled={!!job}
-      onclick={() => (panel = 'general')}
+      onclick={() => (panel = "general")}
     >
       <Settings />
     </button>
@@ -336,8 +337,8 @@
     </div>
   </nav>
 
-  <main class:watching={view === 'twitch'}>
-    <div hidden={view !== 'game'}>
+  <main class:watching={view === "twitch"}>
+    <div hidden={view !== "game"}>
       <section class="intro" aria-label="Arena Returns">
         <img src="/logo.webp" alt="Arena Returns" draggable="false" />
         <div class="divider" aria-hidden="true">
@@ -349,7 +350,7 @@
         </div>
         <p>Compose ton équipe et défie les autres tacticiens de l’Hormonde.</p>
         <section class="community">
-          <button class="discord" aria-label="Discord" onclick={() => open('discord')}>
+          <button class="discord" aria-label="Discord" onclick={() => open("discord")}>
             <svg viewBox="0 0 24 20" fill="currentColor" width="21" aria-hidden="true">
               <path
                 d="M20 2C18 1 16.8.6 15.1.3l-.7 1.5a17 17 0 0 0-5 0L8.7.3C7 .6 5.3 1.2 4 2 .8 6.7.1 11.5.4 15.3A20 20 0 0 0 6.5 18.5L8 16.3l-2.2-1 .6-.5a14.5 14.5 0 0 0 11.2 0l.6.5-2.2 1 1.5 2.2c2.3-.7 4.3-1.8 6.1-3.2.3-4-.7-9-3.6-13.3ZM8.1 12.8c-2.7 0-2.7-5 0-5s2.7 5 0 5Zm7.8 0c-2.7 0-2.7-5 0-5s2.7 5 0 5Z"
@@ -357,22 +358,23 @@
             </svg>
             <span>Discord</span>
           </button>
-          <button aria-label="Site officiel" onclick={() => open('site')}>
+          <button aria-label="Site officiel" onclick={() => open("site")}>
             Site officiel <ExternalLink size={16} />
           </button>
         </section>
       </section>
       <News {open} />
     </div>
-    <Streams active={view === 'twitch'} {open} onCount={(count) => (liveCount = count)} />
+    <Streams active={view === "twitch"} {open} onCount={(count) => (liveCount = count)} />
     <section class="alerts" aria-live="polite">
       {#if notice || (status?.error && !job)}
         <div class="notice" class:error={notice?.error ?? true}>
           {#if notice && !notice.error}<Check size={18} />{:else}<CircleAlert size={18} />{/if}
           <span>
-            {notice?.text ?? (status?.canLaunchLocal
-              ? 'Mise à jour indisponible. Le serveur peut refuser la version installée.'
-              : 'CDN inaccessible. Vérifie ta connexion puis réessaie.')}
+            {notice?.text ??
+              (status?.canLaunchLocal
+                ? "Mise à jour indisponible. Le serveur peut refuser la version installée."
+                : "CDN inaccessible. Vérifie ta connexion puis réessaie.")}
           </span>
           {#if notice}<button class="icon" aria-label="Masquer" onclick={() => (notice = null)}>
               <X size={15} />
@@ -395,35 +397,43 @@
         </div>
       {/if}
       <div class="version">
-        {#if status?.settings.devModeEnabled && status.settings.devCdnEnvironment === 'staging'}
+        {#if status?.settings.devModeEnabled && status.settings.devCdnEnvironment === "staging"}
           <b>staging</b>
         {/if}
-        {status?.channelVersion ?? (status?.local ? `${status.local} (installée)` : '—')}
+        {status?.channelVersion ?? (status?.local ? `${status.local} (installée)` : "—")}
         <span>·</span> Launcher {version}
       </div>
     </section>
     <section class="actions">
       <div class="ornament">
-        <button aria-label={label} class="launch" class:local={!job && status?.canLaunchLocal} onclick={act} disabled={!!job && !canPause}>
+        <button
+          aria-label={label}
+          class="launch"
+          class:local={!job && status?.canLaunchLocal}
+          onclick={act}
+          disabled={!!job && !canPause}
+        >
           <span>
             {#if canPause}<Pause fill="currentColor" />
             {:else if job}<LoaderCircle class="spin" />
-            {:else if label === 'Jouer' || label === 'Reprendre' || status?.canLaunchLocal}<Play fill="currentColor" />
-            {:else if label === 'Vérifier'}<Wrench />
-            {:else if label === 'Réessayer'}<RotateCw />
+            {:else if label === "Jouer" || label === "Reprendre" || status?.canLaunchLocal}<Play
+                fill="currentColor"
+              />
+            {:else if label === "Vérifier"}<Wrench />
+            {:else if label === "Réessayer"}<RotateCw />
             {:else}<Download />{/if}
             {label}
           </span>
         </button>
       </div>
       {#if suspended}
-        <button class="under" onclick={() => run('loading')}>Quitter la pause</button>
+        <button class="under" onclick={() => run("loading")}>Quitter la pause</button>
       {:else if status?.canLaunchLocal}
-        <button class="under" disabled={!!job} onclick={() => run('loading')}>
+        <button class="under" disabled={!!job} onclick={() => run("loading")}>
           <RotateCw size={14} /> Réessayer la vérification
         </button>
       {:else}
-        <button class="under" onclick={() => open('account')}>
+        <button class="under" onclick={() => open("account")}>
           Créer un compte <ArrowUpRight size={14} />
         </button>
       {/if}
@@ -431,7 +441,7 @@
   </footer>
 </div>
 
-{#if panel === 'activate'}
+{#if panel === "activate"}
   <Confirm
     activation
     accept={() => {
@@ -443,7 +453,7 @@
   />
 {:else if panel}
   <SettingsPanel
-    developer={panel === 'developer'}
+    developer={panel === "developer"}
     {status}
     {version}
     paused={!!suspended}

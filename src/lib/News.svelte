@@ -1,10 +1,18 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import { ArrowUpRight, ChevronRight, Frown, LoaderCircle, Megaphone, RotateCw, ScrollText } from './icons';
-  import { desktop, launcher, type Link } from './launcher';
-  import { coverSrc, headline, initialArticles, parseArticles, published } from './news';
-  import { remember } from './preferences';
-  import { everyTenMinutes } from './refresh';
+  import { onMount } from "svelte";
+  import {
+    ArrowUpRight,
+    ChevronRight,
+    Frown,
+    LoaderCircle,
+    Megaphone,
+    RotateCw,
+    ScrollText
+  } from "./icons";
+  import { desktop, launcher, type Link } from "./launcher";
+  import { coverSrc, headline, initialArticles, parseArticles, published } from "./news";
+  import { remember } from "./preferences";
+  import { everyTenMinutes } from "./refresh";
 
   let { open }: { open: (target: Link) => void } = $props();
   let articles = $state.raw(initialArticles());
@@ -17,7 +25,7 @@
     try {
       articles = parseArticles(await launcher.articles());
       failed = false;
-      remember('articles', JSON.stringify(articles));
+      remember("articles", JSON.stringify(articles));
     } catch {
       failed = true;
     } finally {
@@ -44,9 +52,9 @@
           onerror={(e) => {
             if (
               e.currentTarget instanceof HTMLImageElement &&
-              !e.currentTarget.src.endsWith('/background.jpg')
+              !e.currentTarget.src.endsWith("/background.jpg")
             )
-              e.currentTarget.src = '/background.jpg';
+              e.currentTarget.src = "/background.jpg";
           }}
         />
       {/if}
@@ -76,7 +84,7 @@
       {/if}
     </div>
   {:else}
-    <button class="archive" onclick={() => open('news')}>
+    <button class="archive" onclick={() => open("news")}>
       Toutes les actualités <ArrowUpRight size={16} />
     </button>
   {/if}
@@ -209,7 +217,7 @@
     white-space: nowrap;
   }
   .feature time::before {
-    content: '·';
+    content: "·";
     margin: 0 8px;
   }
   strong {
