@@ -2,7 +2,7 @@ use super::{
     Game, checked_metadata,
     manifest::{Files, Index, inspect},
 };
-use crate::diagnostics;
+use crate::{diagnostics, http};
 use anyhow::{Context, Result, bail, ensure};
 use md5::{Digest, Md5};
 use serde::Serialize;
@@ -196,11 +196,13 @@ impl<'a> Transfer<'a> {
             return Ok(());
         }
         let url = format!("{}/artifacts/{}/{}", game.cdn, &hash[..2], hash);
+        let first = http::CDN.preferred();
+        let mut route = first;
         for attempt in 0..3 {
             self.check()?;
             let mut temp = tempfile::NamedTempFile::new_in(blob.parent().unwrap())?;
             let result = (|| -> Result<()> {
-                let response = game.http.get(&url).send()?.error_for_status()?;
+                let response = http::CDN.get(route, &url)?.send()?.error_for_status()?;
                 ensure!(
                     self.hash(response, &mut temp, true)? == hash,
                     "Empreinte MD5 incorrecte"
@@ -209,6 +211,7 @@ impl<'a> Transfer<'a> {
             })();
             match result {
                 Ok(()) => {
+                    http::CDN.remember(first, route);
                     temp.as_file().sync_all()?;
                     temp.persist(&blob)?;
                     return Ok(());
@@ -219,10 +222,19 @@ impl<'a> Transfer<'a> {
                     }
                     diagnostics::error(
                         "game.fetch",
-                        format_args!("hash={hash} attempt={}/3 {error:#}", attempt + 1),
+                        format_args!(
+                            "hash={hash} route={route:?} attempt={}/3 {error:#}",
+                            attempt + 1
+                        ),
                     );
                     if attempt == 2 || !retryable(&error) {
                         return Err(error);
+                    }
+                    if error
+                        .downcast_ref::<reqwest::Error>()
+                        .is_some_and(http::connection_failed)
+                    {
+                        route = route.other();
                     }
                     self.check()?;
                     std::thread::sleep(Duration::from_millis(350 << attempt));

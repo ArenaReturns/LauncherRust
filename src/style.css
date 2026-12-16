@@ -530,9 +530,7 @@ main.watching {
   flex: none;
 }
 .notice span {
-  max-height: 72px;
-  overflow: auto;
-  overflow-wrap: anywhere;
+  text-wrap: pretty;
   user-select: text;
 }
 .notice .icon {

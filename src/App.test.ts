@@ -272,7 +272,7 @@ it("revérifie la version après un échec de lancement", async () => {
   button().click();
   await vi.waitFor(() => expect(button().textContent).toContain("Mettre à jour"));
   expect(launcher.status).toHaveBeenCalledTimes(2);
-  expect(document.querySelector(".notice")?.textContent).toContain("Version obsolète");
+  expect(document.querySelector(".notice")?.textContent).toContain("Impossible de lancer le jeu");
 });
 
 it("met en pause depuis Twitch et reprend la même opération depuis Jeu", async () => {
@@ -307,12 +307,37 @@ it("met en pause depuis Twitch et reprend la même opération depuis Jeu", async
 });
 
 it("permet de retenter un transfert en échec", async () => {
-  vi.mocked(launcher.update).mockRejectedValue(new Error("Disque plein"));
+  vi.mocked(launcher.update).mockRejectedValue("diskFull");
   await start();
   button().click();
   await vi.waitFor(() => expect(document.body.textContent).toContain("Disque plein"));
   expect(button().disabled).toBe(false);
   expect(launcher.launch).not.toHaveBeenCalled();
+});
+
+it("explique un délai dépassé même si la vérification suivante aboutit", async () => {
+  vi.mocked(launcher.update).mockRejectedValueOnce("timeout");
+  await start();
+  button().click();
+  await vi.waitFor(() =>
+    expect(document.querySelector(".notice")?.textContent).toContain("trop de temps à répondre")
+  );
+  expect(button().disabled).toBe(false);
+  expect(launcher.status).toHaveBeenCalledTimes(2);
+});
+
+it("ne montre jamais les erreurs techniques du transfert ou des paramètres", async () => {
+  const raw = "error sending request for url (https://host/production.json): operation timed out";
+  vi.mocked(launcher.update).mockRejectedValueOnce(raw);
+  vi.mocked(launcher.open).mockRejectedValueOnce(new Error(raw));
+  await start();
+  button().click();
+  await vi.waitFor(() => expect(document.querySelector(".notice")).toBeTruthy());
+  expect(document.querySelector(".notice")?.textContent).toContain("Impossible de mettre le jeu à jour");
+  await click(".gear");
+  await click("dialog .diagnostics button");
+  await vi.waitFor(() => expect(document.querySelector("dialog [role='alert']")).toBeTruthy());
+  expect(document.body.textContent).not.toMatch(/production\.json|operation timed out/);
 });
 
 it("garde la réparation en pause après modification de la mémoire et des transferts simultanés", async () => {
@@ -696,7 +721,7 @@ it("combine les options du client, les chemins avec espaces et les arguments lib
 
 it("permet la saisie brute sans descripteur et garde le brouillon en cas d’erreur", async () => {
   vi.mocked(launcher.gameArguments).mockRejectedValue("game/args invalide");
-  vi.mocked(launcher.save).mockRejectedValue("Arguments du jeu invalides");
+  vi.mocked(launcher.save).mockRejectedValue("invalidArguments");
   await start();
   await unlockDeveloper();
   await click(".dev-tools");

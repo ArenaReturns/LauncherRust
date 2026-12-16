@@ -18,6 +18,7 @@
   } from "./icons";
   import { onMount, untrack } from "svelte";
   import { desktop, launcher, type Settings, type Status, type Link } from "./launcher";
+  import { playerMessage } from "./errors";
   import Confirm from "./Confirm.svelte";
   import DeveloperSettings from "./DeveloperSettings.svelte";
 
@@ -50,12 +51,19 @@
   let dialog: HTMLDialogElement;
   onMount(() => dialog.showModal());
 
-  async function open(target: Link) {
+  const unavailable = {
+    folder: "Impossible d’ouvrir le dossier du jeu.",
+    launcherLogs: "Impossible d’ouvrir les journaux du launcher.",
+    clientLogs: "Journaux du client indisponibles. As-tu déjà lancé le jeu ?",
+    javaLog: "Journal Java indisponible. As-tu déjà lancé le jeu ?"
+  } satisfies Partial<Record<Link, string>>;
+
+  async function open(target: keyof typeof unavailable) {
     error = "";
     try {
       await launcher.open(target);
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
+      error = playerMessage(e, unavailable[target]);
     }
   }
 
@@ -85,7 +93,7 @@
       await save(next);
       return true;
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
+      error = playerMessage(e, "Impossible d’enregistrer les paramètres. Vérifie les valeurs saisies.");
     } finally {
       saving = false;
     }

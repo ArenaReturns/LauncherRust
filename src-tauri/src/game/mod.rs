@@ -9,7 +9,6 @@ use anyhow::{Context, Result, ensure};
 use download::Transfer;
 pub(crate) use manifest::checked_metadata;
 use manifest::{Manifest, destination, validate_version};
-use reqwest::blocking::Client;
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
@@ -130,7 +129,6 @@ pub struct Game {
     pub root: PathBuf,
     pub work: PathBuf,
     profile: PathBuf,
-    http: Client,
     cdn: String,
     developer: Arc<AtomicBool>,
 }
@@ -174,7 +172,6 @@ impl Game {
             root,
             work,
             profile,
-            http: http::client().build()?,
             cdn,
             developer: Arc::default(),
         })
@@ -193,9 +190,11 @@ impl Game {
             .open(path)?;
         match file.try_lock() {
             Ok(()) => Ok(file),
-            Err(fs::TryLockError::WouldBlock) => anyhow::bail!(
-                "Une autre instance du launcher utilise le jeu. Réessaie dans un instant."
-            ),
+            Err(fs::TryLockError::WouldBlock) => Err(std::io::Error::new(
+                std::io::ErrorKind::WouldBlock,
+                "Une autre instance du launcher utilise le jeu.",
+            )
+            .into()),
             Err(fs::TryLockError::Error(error)) => Err(error.into()),
         }
     }
@@ -269,7 +268,7 @@ impl Game {
     }
 
     fn channel_version(&self, settings: &Settings) -> Result<String> {
-        self.fetch_channel(settings, Duration::from_secs(10))
+        self.fetch_channel(settings, Duration::from_secs(4))
     }
 
     fn fetch_channel(&self, settings: &Settings, timeout: Duration) -> Result<String> {
@@ -278,11 +277,12 @@ impl Game {
         struct Channel {
             game_version: String,
         }
-        let request = self
-            .http
-            .get(format!("{}/{}.json", self.cdn, settings.channel()))
-            .timeout(timeout);
-        let info: Channel = http::json(request, 64 * 1024)?;
+        let info: Channel = http::CDN.json(
+            &format!("{}/{}.json", self.cdn, settings.channel()),
+            "game.channel",
+            timeout,
+            64 * 1024,
+        )?;
         validate_version(&info.game_version)?;
         Ok(info.game_version)
     }
@@ -368,7 +368,7 @@ impl Game {
             updater_enabled: false,
             launcher_version: env!("CARGO_PKG_VERSION").to_owned(),
             folder: self.root.to_string_lossy().into_owned(),
-            error: remote.as_ref().err().map(|e| format!("{e:#}")),
+            error: remote.as_ref().err().map(crate::error_code),
             remote: remote.ok(),
         })
     }
@@ -392,7 +392,7 @@ impl Game {
         let settings = self.settings()?;
         // A newly available update always takes precedence over local consent.
         let published = if allow_local {
-            self.fetch_channel(&settings, Duration::from_secs(3))
+            self.fetch_channel(&settings, Duration::from_millis(1400))
         } else {
             self.channel_version(&settings)
         };
@@ -417,11 +417,12 @@ impl Game {
             "game.manifest channel={} version={version} repair={repair}",
             settings.channel()
         ));
-        let request = self
-            .http
-            .get(format!("{}/versions/{version}.json", self.cdn))
-            .timeout(Duration::from_secs(30));
-        let manifest: Manifest = http::json(request, 8 * 1024 * 1024)?;
+        let manifest: Manifest = http::CDN.json(
+            &format!("{}/versions/{version}.json", self.cdn),
+            "game.manifest",
+            Duration::from_secs(15),
+            8 * 1024 * 1024,
+        )?;
         let files = manifest.files(&version)?;
         let previous = self.index();
         diagnostics::info(format!(

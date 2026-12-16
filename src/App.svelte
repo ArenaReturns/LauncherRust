@@ -39,6 +39,7 @@
   import Splash from "./lib/Splash.svelte";
   import BetaBanner from "./lib/BetaBanner.svelte";
   import { everyTenMinutes } from "./lib/refresh";
+  import { playerMessage } from "./lib/errors";
   import { version as packageVersion } from "../package.json";
 
   const beta = import.meta.env.MODE === "beta";
@@ -98,7 +99,7 @@
     try {
       await launcher.open(target);
     } catch (e) {
-      message(String(e), true);
+      message(playerMessage(e, "Impossible d’ouvrir ce lien dans ton navigateur."), true);
     }
   }
   async function updateLauncher(startup: boolean) {
@@ -133,7 +134,11 @@
     try {
       if (task) await task();
     } catch (e) {
-      message(String(e), true);
+      const fallback =
+        action === "launching"
+          ? "Impossible de lancer le jeu. Vérifie les fichiers depuis les paramètres."
+          : "Impossible de mettre le jeu à jour. Réessaie dans un instant.";
+      notice = { text: playerMessage(e, fallback), error: true };
       refreshStatus = true;
     }
     try {
@@ -143,7 +148,8 @@
       }
     } catch (e) {
       status = null;
-      message(String(e), true);
+      if (!notice?.error)
+        message(playerMessage(e, "Impossible de vérifier l’installation du jeu. Réessaie."), true);
     } finally {
       progress = null;
       job = null;
@@ -166,9 +172,9 @@
       job = "stopping";
       try {
         await launcher.pause();
-      } catch (e) {
+      } catch {
         if (job === "stopping") job = "transfer";
-        message(String(e), true);
+        message("Impossible de mettre le téléchargement en pause.", true);
       }
       return;
     }
@@ -287,7 +293,10 @@
 <div class="launcher" inert={!!splash}>
   {#if windowControls && import.meta.env.TAURI_ENV_PLATFORM !== "darwin"}
     <!-- AppKit handles native border resizing. Tauri drag-resize is unsupported on macOS. -->
-    <WindowEdges controls={windowControls} onerror={(error) => message(String(error), true)} />
+    <WindowEdges
+      controls={windowControls}
+      onerror={() => message("Impossible de redimensionner la fenêtre.", true)}
+    />
   {/if}
   <div class="art" hidden={view !== "game"}></div>
   <nav data-tauri-drag-region aria-label="Navigation principale">
@@ -380,7 +389,7 @@
             {notice?.text ??
               (status?.canLaunchLocal
                 ? "Mise à jour indisponible. Le serveur peut refuser la version installée."
-                : "CDN inaccessible. Vérifie ta connexion puis réessaie.")}
+                : playerMessage(status?.error, "Impossible de vérifier la version du jeu. Réessaie."))}
           </span>
           {#if notice}<button class="icon" aria-label="Masquer" onclick={() => (notice = null)}>
               <X size={15} />

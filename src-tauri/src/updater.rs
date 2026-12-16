@@ -1,4 +1,4 @@
-use crate::{Guard, Session, diagnostics};
+use crate::{Guard, Session, diagnostics, http};
 use serde::Serialize;
 use std::{
     sync::atomic::Ordering,
@@ -21,38 +21,31 @@ pub enum Progress {
 
 fn failure(operation: &'static str) -> impl FnOnce(tauri_plugin_updater::Error) -> String {
     move |e| {
-        diagnostics::error(operation, &e);
-        e.to_string()
+        diagnostics::error(operation, format_args!("{:#}", anyhow::Error::from(e)));
+        "launcherUpdate".to_owned()
     }
 }
 
-// Hold the same lock as game updates from the first check until restart.
-// No pending update or download URL is ever supplied by the WebView.
-#[tauri::command]
-pub async fn update_launcher(
-    app: AppHandle,
-    session: State<'_, Session>,
-    progress: Channel<Progress>,
-) -> Result<(), String> {
-    if !configured(&app) {
-        diagnostics::info("launcher.update disabled");
-        return Ok(());
-    }
-    let _guard = session.acquire()?;
-    diagnostics::info("launcher.update check");
+// Only network operations can be retried. Installation always happens once.
+async fn fetch(
+    app: &AppHandle,
+    progress: &Channel<Progress>,
+    route: http::Route,
+) -> tauri_plugin_updater::Result<Option<(tauri_plugin_updater::Update, Vec<u8>)>> {
+    diagnostics::info(format!("launcher.update check route={route:?}"));
     let updater = app
         .updater_builder()
-        .timeout(Duration::from_secs(6))
-        .configure_client(|client| {
+        .timeout(Duration::from_secs(3))
+        .configure_client(move |client| {
             client
                 .https_only(true)
+                .local_address(route.bind())
+                .connect_timeout(Duration::from_secs(8))
                 .read_timeout(Duration::from_secs(20))
         })
-        .build()
-        .map_err(failure("launcher.config"))?;
-    let Some(mut update) = updater.check().await.map_err(failure("launcher.check"))? else {
-        diagnostics::info("launcher.update current");
-        return Ok(());
+        .build()?;
+    let Some(mut update) = updater.check().await? else {
+        return Ok(None);
     };
 
     let version = update.version.clone();
@@ -81,8 +74,43 @@ pub async fn update_launcher(
                 let _ = progress.send(Progress::Verifying);
             },
         )
-        .await
-        .map_err(failure("launcher.download"))?;
+        .await?;
+    Ok(Some((update, bytes)))
+}
+
+// Hold the same lock as game updates from the first check until restart.
+// No pending update or download URL is ever supplied by the WebView.
+#[tauri::command]
+pub async fn update_launcher(
+    app: AppHandle,
+    session: State<'_, Session>,
+    progress: Channel<Progress>,
+) -> Result<(), String> {
+    if !configured(&app) {
+        diagnostics::info("launcher.update disabled");
+        return Ok(());
+    }
+    let _guard = session.acquire()?;
+    let first = http::CDN.preferred();
+    let result = match fetch(&app, &progress, first).await {
+        Err(tauri_plugin_updater::Error::Reqwest(e)) if http::connection_failed(&e) => {
+            diagnostics::error(
+                "launcher.update",
+                format_args!("route={first:?} retrying {:#}", anyhow::Error::from(e)),
+            );
+            let retry = first.other();
+            let result = fetch(&app, &progress, retry).await;
+            if result.is_ok() {
+                http::CDN.remember(first, retry);
+            }
+            result
+        }
+        result => result,
+    };
+    let Some((update, bytes)) = result.map_err(failure("launcher.update"))? else {
+        diagnostics::info("launcher.update current");
+        return Ok(());
+    };
 
     // download() only returns after Tauri verifies the signature and version.
     // Ignore window close requests only while replacing the running application.
@@ -92,7 +120,10 @@ pub async fn update_launcher(
     diagnostics::info(format!("launcher.install bytes={}", bytes.len()));
     tauri::async_runtime::spawn_blocking(move || update.install(bytes))
         .await
-        .map_err(|e| e.to_string())?
+        .map_err(|e| {
+            diagnostics::error("launcher.install", e);
+            "launcherUpdate".to_owned()
+        })?
         .map_err(failure("launcher.install"))?;
     // The Windows installer takes care of exiting and relaunching the app.
     diagnostics::info("launcher.restart");

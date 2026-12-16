@@ -35,9 +35,36 @@ impl Session {
     fn acquire(&self) -> Result<Guard, String> {
         self.busy
             .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-            .map_err(|_| "Une opération est déjà en cours.")?;
+            .map_err(|_| "busy")?;
         Ok(Guard(self.busy.clone()))
     }
+}
+
+// Only send stable codes across IPC. The full error chain belongs in launcher.log.
+fn error_code(error: &anyhow::Error) -> String {
+    use std::io::ErrorKind;
+    let code = if let Some(e) = error.downcast_ref::<reqwest::Error>() {
+        if e.is_timeout() {
+            "timeout"
+        } else if e.is_connect() {
+            "connection"
+        } else {
+            "service"
+        }
+    } else if let Some(e) = error.downcast_ref::<std::io::Error>() {
+        match e.kind() {
+            ErrorKind::StorageFull => "diskFull",
+            ErrorKind::PermissionDenied => "permission",
+            ErrorKind::WouldBlock => "busy",
+            ErrorKind::TimedOut => "timeout",
+            _ => "unknown",
+        }
+    } else if error.is::<shell_words::ParseError>() {
+        "invalidArguments"
+    } else {
+        "unknown"
+    };
+    code.to_owned()
 }
 
 async fn blocking<T: Send + 'static>(
@@ -59,7 +86,7 @@ async fn blocking<T: Send + 'static>(
         }
         Ok(_) => {}
     }
-    result.map_err(|e| format!("{e:#}"))
+    result.map_err(|e| error_code(&e))
 }
 
 fn with_launcher(app: &AppHandle, mut status: Status) -> Status {
@@ -350,6 +377,21 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ipc_never_forwards_error_details() {
+        use std::io::{Error, ErrorKind};
+        for (kind, expected) in [
+            (ErrorKind::StorageFull, "diskFull"),
+            (ErrorKind::PermissionDenied, "permission"),
+            (ErrorKind::TimedOut, "timeout"),
+            (ErrorKind::Other, "unknown"),
+        ] {
+            let error =
+                anyhow::Error::from(Error::new(kind, "private path")).context("internal details");
+            assert_eq!(error_code(&error), expected);
+        }
+    }
 
     #[test]
     fn log_shortcuts_are_separate_and_never_create_client_files() -> anyhow::Result<()> {
