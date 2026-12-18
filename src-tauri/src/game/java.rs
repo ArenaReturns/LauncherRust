@@ -180,6 +180,7 @@ fn detached_command(executable: &Path) -> Command {
     "#;
     let mut launch = Command::new("/bin/sh");
     launch
+        .env("XDG_SESSION_TYPE", "x11")
         .process_group(0)
         .args(["-c", SUPERVISE, "arena-returns"]);
     // Without util-linux the orphan still has a separate process group.

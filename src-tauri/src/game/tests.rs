@@ -71,6 +71,7 @@ fn java_arguments_preserve_spaces() {
 fn detached_java_keeps_its_arguments_and_logs() -> Result<()> {
     use std::path::Path;
 
+    let launcher_session = std::env::var_os("XDG_SESSION_TYPE");
     let dir = tempfile::tempdir()?;
     let root = dir.path().join("Arène de test");
     fs::create_dir_all(root.join("game"))?;
@@ -79,6 +80,7 @@ fn detached_java_keeps_its_arguments_and_logs() -> Result<()> {
         root.join(java::JAVA),
         r#"#!/bin/sh
 cat /proc/$$/stat
+printf 'session=%s\n' "$XDG_SESSION_TYPE"
 printf '%s\n' "$@"
 echo stderr >&2
 sleep 1
@@ -90,7 +92,9 @@ sleep 1
         ..Default::default()
     };
     java::launch(&root, dir.path(), &settings)?;
+    assert_eq!(std::env::var_os("XDG_SESSION_TYPE"), launcher_session);
     let log = fs::read_to_string(dir.path().join("java.log"))?;
+    assert_eq!(log.lines().nth(1), Some("session=x11"));
     let stat: Vec<_> = log.lines().next().unwrap().split_whitespace().collect();
     assert_ne!(stat[3], std::process::id().to_string());
     if Path::new("/usr/bin/setsid").is_file() || Path::new("/bin/setsid").is_file() {
